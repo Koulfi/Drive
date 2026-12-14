@@ -1,5 +1,7 @@
 # Drive
 
+Ce dépôt contient deux jeux jouables dans le navigateur : **Drive**, une course 3D (page d'accueil), et **Furie '98**, un jeu de combat 2D en pixel art (dossier `fight/`, décrit en fin de page).
+
 Jeu de course 3D réaliste jouable dans le navigateur, construit avec [Three.js](https://threejs.org/).
 Tout est généré par le code : circuit, relief, décor, voitures, textures et sons — aucun fichier externe à charger.
 
@@ -16,7 +18,7 @@ npm run preview  # sert la version de production
 
 Le workflow `.github/workflows/pages.yml` publie le jeu sur GitHub Pages à chaque mise à jour de `main`.
 Il faut activer Pages une fois dans le dépôt : **Settings → Pages → Source : GitHub Actions**.
-Le jeu est ensuite disponible sur `https://koulfi.github.io/Drive/`.
+Le jeu de course est ensuite disponible sur `https://koulfi.github.io/Drive/` et le jeu de combat sur `https://koulfi.github.io/Drive/fight/`.
 
 ## Commandes
 
@@ -60,3 +62,31 @@ physique : `WASD` sur un clavier QWERTY correspond à `ZQSD` en AZERTY.
 | `src/effects.js` | fumée et traces de gomme |
 | `src/audio.js` | sons synthétisés |
 | `src/hud.js`, `src/input.js` | affichage tête haute et commandes |
+
+## Furie '98 — jeu de combat 2D
+
+Jeu de combat original dans l'esprit des bornes d'arcade de la fin des années 90 : image en 320×224 agrandie
+en pixels nets, quatre boutons, jauge de puissance et filtre « écran cathodique ». Personnages, décors, police
+et sons sont générés par le code.
+
+En développement : `npm run dev`, puis ouvrir `http://localhost:5173/fight/`.
+
+- **Modes** : arcade (quatre combats, dont un contre son double), versus à deux joueurs, trois niveaux de difficulté.
+- **Combattants** : Kaz (équilibré), Livia (rapide), Borg (lourd, encaisse les coups en chargeant), Sora (combat à distance).
+- **Système** : coups faibles et forts debout, accroupi et en saut, garde haute et basse, projections, course et
+  esquive arrière, enchaînements avec annulation en coup spécial, trois coups spéciaux et une « furie » par personnage.
+
+| Action | Joueur 1 | Joueur 2 |
+| --- | --- | --- |
+| Se déplacer, sauter, s'accroupir | `Z` `Q` `S` `D` (ou flèches en solo) | flèches |
+| Poing faible / fort | `U` / `I` | `O` / `P` (ou pavé `4` / `5`) |
+| Pied faible / fort | `J` / `K` | `L` / `M` (ou pavé `1` / `2`) |
+
+- Garde : reculer (accroupi pour les coups bas). Course : avant deux fois. Projection : direction + poing fort, au contact.
+- Coups spéciaux : bas, bas-avant, avant + poing ou pied ; bas, bas-arrière, arrière + pied ; avant, bas, bas-avant + poing.
+- Furie (jauge pleine) : bas, avant, bas, avant + poing.
+- `P` ou `Entrée` : pause · `M` : son · `V` : filtre d'écran. Manettes et commandes tactiles prises en charge.
+
+Le code est dans `fight/src/` : `sprite.js` (squelette et rendu des personnages en pixel art), `fighter.js` (états et coups),
+`game.js` (manches, collisions, projectiles, affichage), `data.js` (personnages et coups), `ai.js`, `stages.js`,
+`audio.js`, `input.js`, `font.js` et `main.js` (menus).
