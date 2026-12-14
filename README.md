@@ -84,11 +84,15 @@ En développement : `npm run dev`, puis ouvrir `http://localhost:5173/fight/`.
 | Se déplacer, sauter, s'accroupir | `Z` `Q` `S` `D` (ou flèches en solo) | flèches |
 | Poing faible / fort | `U` / `I` | `O` / `P` (ou pavé `4` / `5`) |
 | Pied faible / fort | `J` / `K` | `L` / `M` (ou pavé `1` / `2`) |
+| Spécial | `Espace` | `Maj droite` (ou pavé `0`) |
 
 - Garde : reculer (accroupi pour les coups bas). Course : avant deux fois. Projection : direction + poing fort, au contact.
-- Coups spéciaux : `↓↘→`, `↓↙←` ou `→↓↘` suivi d'un poing ou d'un pied, selon le personnage ; certains se font en saut.
-- Furies (jauge pleine) : `↓↘→↓↘→` + poing, ou `↓↙←↓↙←` + pied (poing pour Borg).
-- La liste complète des coups du personnage est dans le menu de pause.
+- **Coups spéciaux simplifiés** : bouton Spécial seul, ou avec une direction (`→`, `←`, `↓`, `↑`), ou en saut — un coup différent à chaque fois.
+- **Furies** (jauge pleine) : Spécial + poing fort, ou Spécial + pied fort. Sur écran tactile, un bouton « Furie » apparaît.
+- Les manipulations classiques restent disponibles (`↓↘→`, `↓↙←`, `→↓↘` + poing ou pied) et donnent accès aux versions faibles des coups.
+- Le nom du coup s'affiche à l'écran quand il sort ; la liste complète est dans le menu de pause.
+- Directions : sur écran tactile, un manche flottant à 8 directions se centre sous le pouce ; à la manette, croix ou stick.
+  Au clavier, si gauche et droite sont enfoncées ensemble, la dernière pressée l'emporte.
 - `P` ou `Entrée` : pause · `M` : son · `V` : filtre d'écran. Manettes et commandes tactiles prises en charge.
 
 Le code est dans `fight/src/` : `sprite.js` (squelette et rendu des personnages en pixel art), `fighter.js` (états et coups),

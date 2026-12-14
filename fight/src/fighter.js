@@ -27,7 +27,7 @@ export class Fighter {
     Object.assign(this, {
       x, y: 0, vx: 0, vy: 0, kvx: 0, facing, hp: this.ch.hp, redHp: this.ch.hp, state: 'idle', f: 0, move: null,
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
-      lastRel: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
+      lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       walkPh: 0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
       trail: [], ghosts: [], hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
     });
@@ -62,14 +62,24 @@ export class Fighter {
 
   /** Choisit et lance une attaque d'après le bouton en mémoire. cancel : uniquement annulations. */
   tryAttack(opp, game, cancel = false) {
-    const cmd = this.inp.cmd, k = cmd ? cmd.k : this.btn && this.btn.k;
-    if (!k) return false;
-    const strong = k === 'b' || k === 'd' ? 1 : 0, kind = k === 'a' || k === 'b' ? 'p' : 'k';
+    const inp = this.inp, cmd = inp.cmd, k = cmd ? cmd.k : this.btn && this.btn.k;
     const ch = this.ch, air = this.airborne;
-    const mo = cmd ? {} : this.motions();
+    // Commande simplifiée : Spécial + direction ; Spécial + coup fort (ou bouton Furie) pour les furies
+    let easy = null;
+    if (!cmd && (this.spb > 0 || this.fub > 0)) {
+      const kick = inp.d || k === 'd', punch = inp.b || k === 'b';
+      if (this.meter >= 100 && (this.fub > 0 || kick || punch)) easy = kick || (this.fub > 0 && !punch && (this.holdBack || inp.down)) ? ch.super2 : ch.super;
+      else if (this.spb > 0) {
+        const fwd = this.lastRel > 0, slot = this.slot || (air ? 'air' : inp.up ? 'u' : inp.down ? (fwd ? 'df' : 'd') : fwd ? 'f' : this.lastRel < 0 ? 'b' : 'n');
+        easy = ch.specials.find((m) => m.easy === slot) || (slot === 'df' ? ch.specials.find((m) => m.easy === 'd') : null);
+      }
+    }
+    if (!k && !easy) return false;
+    const strong = easy || k === 'b' || k === 'd' ? 1 : 0, kind = k === 'a' || k === 'b' ? 'p' : 'k';
+    const mo = cmd || easy ? {} : this.motions();
     for (const sp of this.moves) {
       if (!!sp.air !== air) continue;
-      const want = cmd ? cmd.sp === sp : mo[sp.motion] && sp.btn === kind;
+      const want = easy ? easy === sp : cmd ? cmd.sp === sp : mo[sp.motion] && sp.btn === kind;
       if (!want) continue;
       if ((sp === ch.super || sp === ch.super2) && this.meter < 100) continue;
       if (sp.type === 'proj' && this.proj) continue;
@@ -78,7 +88,7 @@ export class Fighter {
     }
     if (!air && !cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale + 6)
       return this.start(THROW, 1, game);
-    if (cmd && (cmd.sp || cmd.throw)) return false;
+    if (easy || (cmd && (cmd.sp || cmd.throw))) return false;
     if (cancel) {
       const m = this.move;
       if (!(m.chain && (k === 'a' || k === 'c') && this.f >= m.s + m.a)) return false;
@@ -90,11 +100,11 @@ export class Fighter {
   start(m, strong, game) {
     this.startPose = this.shown;
     this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
-    this.hitId = -1; this.confirm = false; this.btn = null; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
+    this.hitId = -1; this.confirm = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
     if (!this.airborne) this.vx = 0;
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
-    if (m.type) this.gain(5);
+    if (m.type) { this.gain(5); game.callout(this, m); }
     if (m === this.ch.super || m === this.ch.super2) { this.meter = 0; game.superFlash(this, m); }
     else game.sfx(m.type ? 'special' : 'whoosh');
     return true;
@@ -122,7 +132,11 @@ export class Fighter {
     this.buf.push(5 + rel + (inp.down ? -3 : inp.up ? 3 : 0));
     if (this.buf.length > 60) this.buf.shift();
     for (const k of ['a', 'b', 'c', 'd']) if (inp[k] && !this.prev[k]) this.btn = { k, t: 9 };
-    this.prev = { a: inp.a, b: inp.b, c: inp.c, d: inp.d };
+    if (inp.sp && !this.prev.sp) this.spb = 9;
+    if (inp.fury && !this.prev.fury) this.fub = 9;
+    if (this.spb > 0) this.spb--;
+    if (this.fub > 0) this.fub--;
+    this.prev = { a: inp.a, b: inp.b, c: inp.c, d: inp.d, sp: inp.sp, fury: inp.fury };
     if (this.btn && --this.btn.t < 0) this.btn = null;
     // Double appui : course avant / esquive arrière
     let dash = 0;
@@ -142,10 +156,17 @@ export class Fighter {
         else { if (this.state !== 'idle') this.set('idle', 7); this.vx = 0; }
         break;
       case 'prejump':
-        if (this.f >= 3) { this.set('jump', 3); this.vy = ch.jump; this.vx = this.jumpHx * 1.95; this.y = 0.01; this.airAtk = false; this.jumpRel = this.jumpHx * this.facing; }
+        if (this.spb > 0 && this.tryAttack(opp, game)) break;   // ↑ + Spécial
+        if (this.f >= 3) { this.set('jump', 3); this.vy = ch.jump; this.vx = this.jumpHx * 1.95; this.y = 0.01; this.airAtk = false; this.airF = 0; this.jumpRel = this.jumpHx * this.facing; }
         break;
       case 'jump':
-        if (!this.airAtk && (this.btn || inp.cmd) && this.tryAttack(opp, game)) this.airAtk = true;
+        // ↑ + Spécial pressés presque ensemble : le saut à peine amorcé est annulé au profit du coup « ↑ »
+        if (this.spb > 0 && this.airF <= 8 && !inp.cmd && this.ch.specials.some((m) => m.easy === 'u')) {
+          this.y = 0; this.vy = 0; this.vx = 0; this.slot = 'u';
+          const ok = this.tryAttack(opp, game); this.slot = null;
+          if (ok) break;
+        }
+        if (!this.airAtk && (this.btn || inp.cmd || this.spb > 0) && this.tryAttack(opp, game)) this.airAtk = true;
         break;
       case 'dash':
         this.vx = this.facing * 4.2;
@@ -202,7 +223,7 @@ export class Fighter {
 
   updateAttack(opp, game) {
     const m = this.move, f = this.f;
-    if (m.cancel && this.confirm && !this.airborne && this.btn && this.tryAttack(opp, game, true)) return;
+    if (m.cancel && this.confirm && !this.airborne && (this.btn || this.spb > 0 || this.fub > 0) && this.tryAttack(opp, game, true)) return;
     if (this.phase === 2) { if (--this.landT <= 0) this.endAttack(); return; }
     switch (m.type) {
       case undefined:

@@ -23,7 +23,7 @@ export class Match {
 
   newRound() {
     this.f[0].reset(STAGE_W / 2 - 60, 1); this.f[1].reset(STAGE_W / 2 + 60, -1);
-    this.proj = []; this.fx = [];
+    this.proj = []; this.fx = []; this.calls = [null, null];
     this.camX = (STAGE_W - VIEW_W) / 2;
     this.phase = 'intro'; this.phaseT = 0; this.timer = this.roundTime * 60;
     this.hitstop = 0; this.shakeT = 0; this.superT = 0; this.flashT = 0; this.banner = null; this.winner = null;
@@ -33,6 +33,7 @@ export class Match {
   shake(n) { this.shakeT = Math.max(this.shakeT, n); }
   dust(x, y) { this.fx.push({ type: 'dust', x, y, t: 0, max: 14 }); }
   superFlash(f, m) { this.superT = 46; this.superBy = f; this.superMove = m; this.sfx('super'); }
+  callout(f, m) { this.calls[f.idx] = { name: m.name, t: 54 }; }
   burst(x, y, col, big = 0) { this.fx.push({ type: 'spark', x, y, t: 0, max: big ? 16 : 10, big, col }); }
 
   spawn(o, m, strong) {
@@ -297,6 +298,8 @@ export class Match {
       ctx.fillStyle = full ? ((this.t & 4) ? '#ffffff' : '#ffd23a') : '#38c8ff';
       ctx.fillRect(i ? mx + MW - mw : mx, 211, mw, 5);
       text(ctx, full ? 'MAX !' : 'POW', i ? mx - 5 : mx + MW + 5, 210, { color: full ? FIRE : '#9ad8ff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
+      const call = this.calls[i];
+      if (call && call.t-- > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? VIEW_W - 14 : 14, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
       if (f.combo >= 2 && f.comboT > 0) {
         text(ctx, `${f.combo} COUPS`, i ? VIEW_W - 12 : 12, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });
       }

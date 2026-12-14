@@ -38,12 +38,12 @@ export const CHARS = [
     alt: { top: 0x3050c0, pants: 0x2a48b0, band: 0xf0d020, glove: 0xf0d020, trim: 0xf0d020 },
     style: { kind: 'gi', hair: 'spiky', band: 1 }, fx: ['#eaffff', '#62d8ff', '#1d6bff'],
     specials: [
-      rise({ name: 'DRAGON ASCENDANT' }),
-      proj({ name: 'ONDE DE VENT' }),
-      rush({ name: 'TORNADE' }),
-      rush({ name: 'TALON FOUDRE', ai: 'rush', motion: 'qcf', btn: 'k', pose: ['axeW', 'axe'], spin: 0, s: 14, vx: 2.6, dur: [8, 8], every: 30, dmg: 11, lvl: 'high', box: [4, 10, 44, 60], last: { kd: 1, launch: [1.2, 3.6] }, r: 18, hop: 3.4, hitstop: 11 }),
-      rush({ name: 'PAUME DU VIDE', ai: 'close', motion: 'qcb', btn: 'p', limb: 'hf', pose: ['fbW', 'fb'], spin: 0, s: 9, vx: 1.6, dur: [6, 6], every: 30, dmg: 13, box: [10, 34, 44, 34], last: { kd: 1, launch: [4.2, 4.4] }, r: 22, burst: 1, hitstop: 13 }),
-      airProj({ name: 'ONDE PLONGEANTE' }),
+      rise({ name: 'DRAGON ASCENDANT', easy: 'd' }),
+      proj({ name: 'ONDE DE VENT', easy: 'n' }),
+      rush({ name: 'TORNADE', easy: 'u' }),
+      rush({ name: 'TALON FOUDRE', easy: 'f', ai: 'rush', motion: 'qcf', btn: 'k', pose: ['axeW', 'axe'], spin: 0, s: 14, vx: 2.6, dur: [8, 8], every: 30, dmg: 11, lvl: 'high', box: [4, 10, 44, 60], last: { kd: 1, launch: [1.2, 3.6] }, r: 18, hop: 3.4, hitstop: 11 }),
+      rush({ name: 'PAUME DU VIDE', easy: 'b', ai: 'close', motion: 'qcb', btn: 'p', limb: 'hf', pose: ['fbW', 'fb'], spin: 0, s: 9, vx: 1.6, dur: [6, 6], every: 30, dmg: 13, box: [10, 34, 44, 34], last: { kd: 1, launch: [4.2, 4.4] }, r: 22, burst: 1, hitstop: 13 }),
+      airProj({ name: 'ONDE PLONGEANTE', easy: 'air' }),
     ],
     super: proj({ name: 'TEMPETE FINALE', motion: 'super', s: 10, r: 36, speed: [4.6, 4.6], dmg: 6, hits: 6, size: 2.1, hs: 22, bs: 14, last: { kd: 1, launch: [3.5, 6] } }),
     super2: rise({ name: 'DRAGON CELESTE', motion: 'super2', btn: 'k', s: 5, invul: 26, vx: 1.9, vy: [9.4, 9.4], dmg: [6, 6], every: 5, box: [-4, 20, 40, 76], launch: [0.5, 5.4], last: { launch: [2.4, 8] }, r: 22 }),
@@ -54,12 +54,12 @@ export const CHARS = [
     alt: { top: 0xd86018, hair: 0x40d0e0, shoes: 0x40d0e0 },
     style: { kind: 'street', hair: 'tail' }, fx: ['#fff0fa', '#ff6ad0', '#c81e8c'],
     specials: [
-      rise({ name: 'CROISSANT', btn: 'k', limb: 'ff', pose: ['riseW', 'jk'], vy: [7, 8.4], box: [0, 20, 40, 60] }),
-      proj({ name: 'ECLAT', speed: [3.2, 4.6], dmg: 7, r: 26 }),
-      rush({ name: 'FLECHE', motion: 'qcf', btn: 'k', pose: ['lkW', 'jk'], spin: 0, vx: 4.6, dur: [14, 20], every: 30, dmg: 9, box: [0, 20, 48, 26], last: { kd: 1, launch: [3, 4.5] }, r: 18 }),
-      rush({ name: 'MILLE ECLAIRS', ai: 'close', motion: 'qcb', btn: 'p', limb: 'hf', pose: ['lpW', 'lp'], alt: ['hpW', 'hp'], spin: 0, s: 5, vx: 0.7, dur: [24, 36], every: 4, dmg: 2.2, hs: 14, box: [8, 40, 40, 30], last: { kd: 1, launch: [3, 4.6] }, r: 14, hitstop: 4 }),
-      rise({ name: 'ROUE ARRIERE', ai: 'escape', motion: 'qcb', btn: 'k', limb: 'ff', pose: ['riseW', 'jk'], s: 5, vx: -2.6, vy: [6.2, 7], invul: 14, flip: -1, dmg: [9, 11], box: [-6, 10, 46, 66], r: 8 }),
-      dive({ name: 'PIQUE' }),
+      rise({ name: 'CROISSANT', easy: 'd', btn: 'k', limb: 'ff', pose: ['riseW', 'jk'], vy: [7, 8.4], box: [0, 20, 40, 60] }),
+      proj({ name: 'ECLAT', easy: 'n', speed: [3.2, 4.6], dmg: 7, r: 26 }),
+      rush({ name: 'FLECHE', easy: 'f', motion: 'qcf', btn: 'k', pose: ['lkW', 'jk'], spin: 0, vx: 4.6, dur: [14, 20], every: 30, dmg: 9, box: [0, 20, 48, 26], last: { kd: 1, launch: [3, 4.5] }, r: 18 }),
+      rush({ name: 'MILLE ECLAIRS', easy: 'u', ai: 'close', motion: 'qcb', btn: 'p', limb: 'hf', pose: ['lpW', 'lp'], alt: ['hpW', 'hp'], spin: 0, s: 5, vx: 0.7, dur: [24, 36], every: 4, dmg: 2.2, hs: 14, box: [8, 40, 40, 30], last: { kd: 1, launch: [3, 4.6] }, r: 14, hitstop: 4 }),
+      rise({ name: 'ROUE ARRIERE', easy: 'b', ai: 'escape', motion: 'qcb', btn: 'k', limb: 'ff', pose: ['riseW', 'jk'], s: 5, vx: -2.6, vy: [6.2, 7], invul: 14, flip: -1, dmg: [9, 11], box: [-6, 10, 46, 66], r: 8 }),
+      dive({ name: 'PIQUE', easy: 'air' }),
     ],
     super: rush({ name: 'DANSE ECARLATE', motion: 'super', btn: 'p', s: 8, vx: 4.2, dur: [48, 48], every: 6, dmg: 4.4, r: 24, last: { kd: 1, launch: [3.5, 7] } }),
     super2: rise({ name: 'COMETE', motion: 'super2', btn: 'k', limb: 'ff', pose: ['riseW', 'jk'], s: 5, invul: 24, vx: 2.4, vy: [9.8, 9.8], dmg: [5.4, 5.4], every: 5, flip: 2, box: [-6, 10, 46, 76], launch: [0.6, 5.6], last: { launch: [3, 7.6] }, r: 20 }),
@@ -70,12 +70,12 @@ export const CHARS = [
     alt: { pants: 0x30408a, belt: 0xf0d020, skin: 0xa87858, top: 0xa87858 },
     style: { kind: 'brute', hair: 'bald' }, fx: ['#fff6d0', '#ffb030', '#e04810'],
     specials: [
-      rise({ name: 'COUP DE TETE', vy: [5.6, 6.6], dmg: [13, 16], vx: 2.2 }),
-      rush({ name: 'BELIER', motion: 'qcf', btn: 'p', limb: 'hf', pose: ['hpW', 'rush'], spin: 0, vx: 4, dur: [16, 24], every: 40, dmg: 13, box: [0, 30, 36, 40], last: { kd: 1, launch: [3.4, 5] }, r: 20, armor: 1 }),
-      proj({ name: 'SEISME', motion: 'qcb', btn: 'k', pose: ['hamW', 'ham'], s: 16, speed: [3, 3], life: 34, dmg: 10, lvl: 'low', ground: 1, r: 26 }),
-      grab({ name: 'ETAU' }),
-      rise({ name: 'BOULET', ai: 'rush', motion: 'qcf', btn: 'k', limb: 'ff', pose: ['riseW', 'splash'], s: 8, vx: 3, vy: [6.4, 7.6], invul: 0, hitOn: 'down', lvl: 'high', dmg: [14, 16], box: [-18, -4, 46, 40], launch: [1.8, 4.6], r: 16 }),
-      rush({ name: 'MARTEAU', ai: 'close', motion: 'dp', btn: 'k', limb: 'hf', pose: ['hamW', 'ham'], spin: 0, s: 15, vx: 0.8, dur: [6, 6], every: 30, dmg: 15, lvl: 'high', box: [4, 0, 44, 80], last: { kd: 1, launch: [0.8, 7.4] }, r: 24, hitstop: 14, quake: 1 }),
+      rise({ name: 'COUP DE TETE', easy: 'd', vy: [5.6, 6.6], dmg: [13, 16], vx: 2.2 }),
+      rush({ name: 'BELIER', easy: 'f', motion: 'qcf', btn: 'p', limb: 'hf', pose: ['hpW', 'rush'], spin: 0, vx: 4, dur: [16, 24], every: 40, dmg: 13, box: [0, 30, 36, 40], last: { kd: 1, launch: [3.4, 5] }, r: 20, armor: 1 }),
+      proj({ name: 'SEISME', easy: 'df', motion: 'qcb', btn: 'k', pose: ['hamW', 'ham'], s: 16, speed: [3, 3], life: 34, dmg: 10, lvl: 'low', ground: 1, r: 26 }),
+      grab({ name: 'ETAU', easy: 'b' }),
+      rise({ name: 'BOULET', easy: 'u', ai: 'rush', motion: 'qcf', btn: 'k', limb: 'ff', pose: ['riseW', 'splash'], s: 8, vx: 3, vy: [6.4, 7.6], invul: 0, hitOn: 'down', lvl: 'high', dmg: [14, 16], box: [-18, -4, 46, 40], launch: [1.8, 4.6], r: 16 }),
+      rush({ name: 'MARTEAU', easy: 'n', ai: 'close', motion: 'dp', btn: 'k', limb: 'hf', pose: ['hamW', 'ham'], spin: 0, s: 15, vx: 0.8, dur: [6, 6], every: 30, dmg: 15, lvl: 'high', box: [4, 0, 44, 80], last: { kd: 1, launch: [0.8, 7.4] }, r: 24, hitstop: 14, quake: 1 }),
     ],
     super: rush({ name: 'AVALANCHE', motion: 'super', btn: 'p', limb: 'hf', pose: ['hpW', 'rush'], spin: 0, s: 10, vx: 5, dur: [30, 30], every: 7, dmg: 8, box: [0, 20, 40, 56], last: { kd: 1, launch: [4.5, 7.5] }, r: 26, armor: 1 }),
     super2: grab({ name: 'BRISE-MONDE', motion: 'super2', btn: 'p', s: 4, range: 52, dmg: 40, launch: [1.4, 11], hitstop: 26, quake: 1 }),
@@ -86,18 +86,20 @@ export const CHARS = [
     alt: { top: 0x207050, pants: 0x185040, hair: 0xb04020 },
     style: { kind: 'monk', hair: 'hat' }, fx: ['#f6fff0', '#8cf06a', '#1ea83c'],
     specials: [
-      rise({ name: 'GRUE CELESTE', vy: [6.4, 7.6], dmg: [10, 13] }),
-      proj({ name: 'ORBE SPIRITUEL', s: 10, r: 20, speed: [1.6, 4.4], dmg: 8 }),
-      rush({ name: 'PAS DU VIDE', vx: 3.6, dur: [20, 30], every: 9 }),
-      tele({ name: 'ECLIPSE' }),
-      proj({ name: 'LOTUS', ai: 'trap', motion: 'qcf', btn: 'k', pose: ['tele', 'fb'], s: 14, r: 18, speed: [0.25, 0.6], life: 150, dmg: 9, size: 1.3, last: { kd: 1, launch: [2, 5.4] } }),
-      airProj({ name: "PLUIE D'ESPRIT", speed: [2.2, 3.4], fall: 3 }),
+      rise({ name: 'GRUE CELESTE', easy: 'd', vy: [6.4, 7.6], dmg: [10, 13] }),
+      proj({ name: 'ORBE SPIRITUEL', easy: 'n', s: 10, r: 20, speed: [1.6, 4.4], dmg: 8 }),
+      rush({ name: 'PAS DU VIDE', easy: 'f', vx: 3.6, dur: [20, 30], every: 9 }),
+      tele({ name: 'ECLIPSE', easy: 'b' }),
+      proj({ name: 'LOTUS', easy: 'u', ai: 'trap', motion: 'qcf', btn: 'k', pose: ['tele', 'fb'], s: 14, r: 18, speed: [0.25, 0.6], life: 150, dmg: 9, size: 1.3, last: { kd: 1, launch: [2, 5.4] } }),
+      airProj({ name: "PLUIE D'ESPRIT", easy: 'air', speed: [2.2, 3.4], fall: 3 }),
     ],
     super: proj({ name: 'NIRVANA', motion: 'super', s: 12, r: 40, speed: [3.4, 3.4], dmg: 5.5, hits: 7, size: 2.4, hs: 22, bs: 14, last: { kd: 1, launch: [3.2, 6.5] } }),
     super2: rush({ name: 'MILLE PAUMES', motion: 'super2', btn: 'k', limb: 'hf', pose: ['lpW', 'lp'], alt: ['hpW', 'hp'], spin: 0, s: 8, vx: 2.2, dur: [50, 50], every: 5, dmg: 4, hs: 16, box: [6, 30, 44, 44], last: { kd: 1, launch: [4, 7] }, r: 22, hitstop: 4 }),
   }),
 ];
 
-/** Notation d'une manipulation pour la liste des coups. */
+/** Notations pour la liste des coups : commande simplifiée (bouton Spécial) et manipulation classique. */
 export const MOTION = { qcf: '↓↘→', qcb: '↓↙←', dp: '→↓↘', super: '↓↘→↓↘→', super2: '↓↙←↓↙←' };
-export const notation = (sp) => `${sp.air ? 'SAUT ' : ''}${MOTION[sp.motion]} ${sp.btn === 'p' ? 'P' : 'K'}`;
+const EASY = { n: 'SP', f: '→ + SP', b: '← + SP', d: '↓ + SP', u: '↑ + SP', df: '↘ + SP', air: 'SAUT, SP' };
+export const classic = (sp) => `${sp.air ? 'SAUT ' : ''}${MOTION[sp.motion]} ${sp.btn === 'p' ? 'P' : 'K'}`;
+export const simple = (sp, ch) => (sp === ch.super ? 'SP + P FORT' : sp === ch.super2 ? 'SP + K FORT' : EASY[sp.easy]);

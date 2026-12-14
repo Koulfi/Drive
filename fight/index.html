@@ -16,23 +16,33 @@
   body.crt #crt { display: block; }
   #touch { display: none; }
   body.touch #touch { display: block; }
-  #pad, .btn { position: fixed; border-radius: 50%; background: rgba(255,255,255,0.13); border: 2px solid rgba(255,255,255,0.35); }
-  #pad { left: 14px; bottom: 18px; width: 132px; height: 132px; }
-  #pad::after { content: '✛'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.5); font-size: 54px; }
-  .btn { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: #fff; font: 700 15px system-ui, sans-serif; }
-  .btn.on { background: rgba(255,255,255,0.4); }
-  [data-k=a] { right: 84px; bottom: 96px; background: rgba(232,58,32,0.35); } [data-k=b] { right: 16px; bottom: 112px; background: rgba(255,210,58,0.35); }
-  [data-k=c] { right: 96px; bottom: 26px; background: rgba(56,200,255,0.35); } [data-k=d] { right: 26px; bottom: 42px; background: rgba(90,220,120,0.35); }
-  [data-k=ok] { left: 50%; top: 10px; margin-left: -34px; width: 68px; height: 30px; border-radius: 15px; font-size: 12px; }
+  #stickzone { position: fixed; left: 0; top: 18%; width: 50%; bottom: 0; }
+  #stick { position: fixed; left: 92px; top: calc(100% - 96px); width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.3); pointer-events: none; }
+  #stick.on { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.6); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+    background: rgba(255,255,255,0.5); border: 2px solid #fff; }
+  .btn { position: fixed; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); width: 54px; height: 54px; display: flex;
+    align-items: center; justify-content: center; color: #fff; font: 700 14px system-ui, sans-serif; }
+  .btn.on { filter: brightness(1.8); }
+  [data-k=a] { right: 78px; bottom: 78px; background: rgba(232,58,32,0.4); } [data-k=b] { right: 14px; bottom: 92px; background: rgba(255,210,58,0.4); }
+  [data-k=c] { right: 88px; bottom: 14px; background: rgba(56,200,255,0.4); } [data-k=d] { right: 24px; bottom: 28px; background: rgba(90,220,120,0.4); }
+  [data-k=sp] { right: 150px; bottom: 30px; width: 68px; height: 68px; background: rgba(125,255,154,0.35); border-color: #7dff9a; font-size: 13px; }
+  [data-k=fury] { right: 150px; bottom: 112px; width: 68px; height: 40px; border-radius: 20px; background: rgba(255,120,20,0.6); border-color: #ffd23a; font-size: 12px; display: none; }
+  body.fury [data-k=fury] { display: flex; animation: pulse 0.4s infinite alternate; }
+  @keyframes pulse { to { filter: brightness(1.6); } }
+  [data-k=ok] { left: 50%; bottom: 6px; margin-left: -30px; width: 60px; height: 28px; border-radius: 14px; font-size: 11px; background: rgba(255,255,255,0.13); }
 </style>
 </head>
 <body class="crt">
 <div id="screen"><canvas id="view" width="320" height="224"></canvas><div id="crt"></div></div>
 <div id="touch">
-  <div id="pad"></div>
+  <div id="stickzone"></div>
+  <div id="stick"><div id="knob"></div></div>
   <div class="btn" data-k="a">P</div><div class="btn" data-k="b">P+</div>
   <div class="btn" data-k="c">K</div><div class="btn" data-k="d">K+</div>
-  <div class="btn" data-k="ok">OK</div>
+  <div class="btn" data-k="sp">SPÉCIAL</div><div class="btn" data-k="fury">FURIE</div>
+  <div class="btn" data-k="ok">OK / II</div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

@@ -1,5 +1,5 @@
 import { Match, VIEW_W, VIEW_H } from './game.js';
-import { CHARS, notation } from './data.js';
+import { CHARS, classic, simple } from './data.js';
 import { Sprite, POSES, lerpPose } from './sprite.js';
 import { makeStages } from './stages.js';
 import { text, FIRE, ICE } from './font.js';
@@ -114,6 +114,7 @@ function update() {
       const i1 = G.demo ? G.cpu0.read(M.f[0], M.f[1], M) : input.player(0, G.mode !== 'versus');
       const i2 = G.cpu ? G.cpu.read(M.f[1], M.f[0], M) : input.player(1);
       M.update(i1, i2);
+      document.body.classList.toggle('fury', M.f[0].meter >= 100 && M.phase === 'fight');
       if (G.result !== null && ++G.endT > 30) {
         audio.music(false);
         if (G.mode === 'versus') go('rematch');
@@ -175,10 +176,11 @@ function moveList() {
     [...ch.specials, ch.super, ch.super2].forEach((sp, i) => {
       const y = 32 + i * 19 + (i >= ch.specials.length ? 8 : 0), sup = i >= ch.specials.length;
       text(ctx, sp.name, x, y, { color: sup ? '#ffd23a' : '#fff', shadow: '#0a0a14' });
-      text(ctx, notation(sp), x + 8, y + 9, { color: sup ? FIRE : '#9ad8ff', shadow: '#0a0a14' });
+      text(ctx, simple(sp, ch), x + 6, y + 9, { color: sup ? FIRE : '#7dff9a', shadow: '#0a0a14' });
+      if (cols.length === 1) text(ctx, `OU ${classic(sp)}`, x + 86, y + 9, { color: '#9ad8ff', shadow: '#0a0a14' });
     });
   });
-  line('P = POING   K = PIED   FURIES : JAUGE MAX', 212, '#a8a8c0');
+  line('SP : SPECIAL   P : POING   K : PIED   FURIES : JAUGE MAX', 212, '#a8a8c0');
 }
 
 function draw() {
@@ -200,16 +202,16 @@ function draw() {
     case 'controls':
       backdrop(2, 0.72);
       title('COMMANDES', 14, 2);
-      [['', 'JOUEUR 1', 'JOUEUR 2'], ['BOUGER', 'Z Q S D', 'FLECHES'], ['POING', 'U / I', 'O / P'], ['PIED', 'J / K', 'L / M']].forEach(([a, b, c], i) => {
+      [['', 'JOUEUR 1', 'JOUEUR 2'], ['BOUGER', 'Z Q S D', 'FLECHES'], ['POING', 'U / I', 'O / P'], ['PIED', 'J / K', 'L / M'], ['SPECIAL', 'ESPACE', 'MAJ DROITE']].forEach(([a, b, c], i) => {
         line(a, 40 + i * 12, '#ffd23a', 'left', 24); line(b, 40 + i * 12, '#fff', 'left', 110); line(c, 40 + i * 12, '#fff', 'left', 210);
       });
-      line('GARDE : RECULER   COURSE : AVANT X2', 96, '#9ad8ff');
-      line('PROJECTION : DIRECTION + POING FORT', 108, '#9ad8ff');
-      line('COUPS SPECIAUX', 126, '#ffd23a');
-      line('↓↘→ + POING OU PIED      ↓↙← + POING OU PIED', 138);
-      line('→↓↘ + POING OU PIED      EN SAUT : ↓↘→ OU ↓↙←', 150);
-      line('FURIES (JAUGE MAX) : ↓↘→↓↘→ + P   ↓↙←↓↙← + K', 164, '#ffd23a');
-      line('LISTE COMPLETE : PAUSE PENDANT LE COMBAT', 178, FIRE);
+      line('GARDE : RECULER   COURSE : AVANT X2', 102, '#9ad8ff');
+      line('PROJECTION : DIRECTION + POING FORT', 112, '#9ad8ff');
+      line('COUPS SPECIAUX : SPECIAL + UNE DIRECTION', 126, '#7dff9a');
+      line('SEUL  →  ←  ↓  ↑  OU EN SAUT : UN COUP CHACUN', 138);
+      line('FURIES (JAUGE MAX) : SPECIAL + COUP FORT', 150, '#ffd23a');
+      line('CLASSIQUE : ↓↘→  ↓↙←  →↓↘  + POING OU PIED', 164, '#9ad8ff');
+      line('LISTE COMPLETE : PAUSE PENDANT LE COMBAT', 180, FIRE);
       line('P : PAUSE   M : SON   V : FILTRE ECRAN', 204, '#a8a8c0');
       break;
     case 'select': {
@@ -292,6 +294,6 @@ requestAnimationFrame(frame);
 // Accès console / tests automatisés
 window.__poses = POSES;
 window.__fight = {
-  G, CHARS, update, draw,
+  G, CHARS, update, draw, input,
   demo(a = 0, b = 1, level = 2) { G.mode = 'demo'; G.demo = true; G.level = level; G.sel = [a, b]; G.cpu0 = new CPU(level); startMatch(); },
 };
