@@ -12,6 +12,12 @@ npm run build    # version de production dans dist/
 npm run preview  # sert la version de production
 ```
 
+## Jouer en ligne
+
+Le workflow `.github/workflows/pages.yml` publie le jeu sur GitHub Pages à chaque mise à jour de `main`.
+Il faut activer Pages une fois dans le dépôt : **Settings → Pages → Source : GitHub Actions**.
+Le jeu est ensuite disponible sur `https://koulfi.github.io/Drive/`.
+
 ## Commandes
 
 | Action | Clavier | Manette |
