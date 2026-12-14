@@ -1,0 +1,312 @@
+import { Fighter } from './fighter.js';
+import { THROW } from './data.js';
+import { text, FIRE, ICE } from './font.js';
+
+export const VIEW_W = 320, VIEW_H = 224, STAGE_W = 480, FLOOR = 198;
+const NONE = {};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+function disc(ctx, cx, cy, r, color) {
+  ctx.fillStyle = color;
+  cx = Math.round(cx); cy = Math.round(cy);
+  for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5); ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1); }
+}
+
+export class Match {
+  constructor({ chars, stage, audio, onEnd, roundTime = 99 }) {
+    this.stage = stage; this.audio = audio; this.onEnd = onEnd; this.roundTime = roundTime;
+    this.f = [new Fighter(chars[0], 0, false), new Fighter(chars[1], 1, chars[0] === chars[1])];
+    this.round = 1; this.t = 0;
+    this.newRound();
+  }
+
+  newRound() {
+    this.f[0].reset(STAGE_W / 2 - 60, 1); this.f[1].reset(STAGE_W / 2 + 60, -1);
+    this.proj = []; this.fx = [];
+    this.camX = (STAGE_W - VIEW_W) / 2;
+    this.phase = 'intro'; this.phaseT = 0; this.timer = this.roundTime * 60;
+    this.hitstop = 0; this.shakeT = 0; this.superT = 0; this.flashT = 0; this.banner = null; this.winner = null;
+  }
+
+  sfx(name) { this.audio.play(name); }
+  shake(n) { this.shakeT = Math.max(this.shakeT, n); }
+  dust(x, y) { this.fx.push({ type: 'dust', x, y, t: 0, max: 14 }); }
+  superFlash(f) { this.superT = 46; this.superBy = f; this.sfx('super'); }
+
+  spawn(o, m, strong) {
+    const s = o.ch.scale;
+    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : 50 * s, vx: o.facing * m.speed[strong], hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
+    o.proj = p; this.proj.push(p);
+    this.sfx('fireball');
+  }
+
+  // ---------- Simulation ----------
+  update(in1, in2) {
+    this.t++;
+    if (this.superT > 0) { this.superT--; return; }
+    this.phaseT++;
+    const [a, b] = this.f;
+    for (const f of this.f) if (f.redHp > f.hp) f.redHp = Math.max(f.hp, f.redHp - 0.35);
+
+    if (this.phase === 'intro') {
+      if (this.phaseT === 1) { this.banner = { text: `MANCHE ${this.round}`, t: 0, max: 62 }; this.sfx('round'); }
+      if (this.phaseT === 64) { this.banner = { text: 'COMBAT !', t: 0, max: 40, pal: ICE }; this.sfx('fight'); }
+      if (this.phaseT >= 96) this.phase = 'fight';
+      this.step(NONE, NONE);
+    } else if (this.phase === 'fight') {
+      this.timer--;
+      this.step(in1, in2);
+      if (a.hp <= 0 || b.hp <= 0) this.endRound(a.hp <= 0 && b.hp <= 0 ? null : a.hp > 0 ? a : b, 'K.O.');
+      else if (this.timer <= 0) {
+        const ra = a.hp / a.ch.hp, rb = b.hp / b.ch.hp;
+        this.endRound(ra === rb ? null : ra > rb ? a : b, 'TEMPS ECOULE');
+      }
+    } else if (this.phase === 'ko') {
+      if (this.phaseT > 50 || this.phaseT % 3 === 0) this.step(NONE, NONE); // ralenti
+      const settled = this.f.every((f) => !f.airborne && (f.hp <= 0 ? f.state === 'ko' : f.free));
+      if ((this.phaseT > 110 && settled) || this.phaseT > 260) {
+        this.phase = 'win'; this.phaseT = 0;
+        const w = this.winner;
+        if (w) {
+          w.wins++; w.set('win'); w.vx = 0;
+          this.banner = { text: `${w.ch.name} GAGNE`, t: 0, max: 150, sub: w.hp >= w.ch.hp ? 'PARFAIT !' : null };
+          this.sfx('win');
+        } else this.banner = { text: 'EGALITE', t: 0, max: 150 };
+      }
+    } else if (this.phase === 'win') {
+      this.updateFx();
+      for (const f of this.f) { f.f++; f.time++; }
+      if (this.phaseT > 160) {
+        const w = this.f.find((f) => f.wins >= 2);
+        if (w) { this.phase = 'over'; this.onEnd(w.idx); }
+        else { this.round++; this.newRound(); }
+      }
+    }
+    if (this.banner && ++this.banner.t > this.banner.max) this.banner = null;
+  }
+
+  endRound(winner, label) {
+    this.phase = 'ko'; this.phaseT = 0; this.winner = winner;
+    this.banner = { text: label, t: 0, max: 100, big: 1 };
+    this.flashT = 5; this.sfx('ko'); this.shake(10);
+  }
+
+  step(in1, in2) {
+    if (this.shakeT > 0) this.shakeT--;
+    if (this.flashT > 0) this.flashT--;
+    if (this.hitstop > 0) { this.hitstop--; this.updateFx(); return; }
+    const [a, b] = this.f;
+    a.update(in1, b, this); b.update(in2, a, this);
+
+    // Les combattants ne se traversent pas
+    const wa = 10 * a.ch.scale * a.ch.bulk, wb = 10 * b.ch.scale * b.ch.bulk;
+    const dx = b.x - a.x, min = wa + wb;
+    if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko') {
+      const push = (min - Math.abs(dx)) / 2, sgn = dx === 0 ? 1 : Math.sign(dx);
+      a.x -= sgn * push; b.x += sgn * push;
+    }
+    for (const f of this.f) f.x = clamp(f.x, 14, STAGE_W - 14);
+    const target = clamp((a.x + b.x) / 2 - VIEW_W / 2, 0, STAGE_W - VIEW_W);
+    this.camX += (target - this.camX) * 0.2;
+    for (const f of this.f) f.x = clamp(f.x, this.camX + 12, this.camX + VIEW_W - 12);
+
+    // Projections
+    for (const [att, def] of [[a, b], [b, a]]) {
+      const m = att.move;
+      if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable) {
+        def.facing = -att.facing;
+        this.hit(att, def, { ...THROW, kd: 1, lvl: 'throw' }, def.x, 50, false);
+      }
+    }
+    // Coups (résolus simultanément : les échanges de coups sont possibles)
+    const hits = [];
+    for (const [att, def] of [[a, b], [b, a]]) {
+      const hb = att.hitbox(), hu = def.hurtbox();
+      if (!hb || !hu || hb.id === att.hitId || def.invul > 0 || !overlap(hb.box, hu)) continue;
+      if (def.state === 'airhit' && def.juggle >= 3) continue;
+      hits.push([att, def, hb, (Math.max(hb.box[0], hu[0]) + Math.min(hb.box[2], hu[2])) / 2, (Math.max(hb.box[1], hu[1]) + Math.min(hb.box[3], hu[3])) / 2]);
+    }
+    for (const [att, def, hb, x, y] of hits) {
+      att.hitId = hb.id; att.confirm = true;
+      const blocked = this.hit(att, def, hb.h, x, y, false);
+      if (blocked && att.move && att.move.type === 'rush' && att.move.every >= 30) att.f = att.move.s + att.move.dur[att.strong];
+    }
+
+    // Projectiles
+    for (const p of this.proj) {
+      p.t++; p.life--; if (p.cool > 0) p.cool--;
+      p.x += p.vx * (p.cool > 0 ? 0.25 : 1);
+      const r = 8 * p.m.size, box = [p.x - r, p.y - r, p.x + r, p.y + r];
+      const def = this.f[1 - p.o.idx], hu = def.hurtbox();
+      if (hu && p.cool <= 0 && def.invul <= 0 && overlap(box, hu) && !(def.state === 'airhit' && def.juggle >= 3 && p.hits > 1)) {
+        const h = p.hits === 1 && p.m.last ? { ...p.m, ...p.m.last } : p.m;
+        this.hit(p.o, def, h, clamp(p.x, hu[0], hu[2]), clamp(p.y, hu[1] + 4, hu[3] - 4), true, Math.sign(p.vx));
+        p.hits--; p.cool = 7;
+      }
+      for (const q of this.proj) if (q.o !== p.o && q.hits > 0 && p.hits > 0 && Math.abs(q.x - p.x) < r + 8 * q.m.size && Math.abs(q.y - p.y) < 26) {
+        const n = Math.min(p.hits, q.hits); p.hits -= n; q.hits -= n;
+        this.fx.push({ type: 'spark', x: (p.x + q.x) / 2, y: p.y, t: 0, max: 12, big: 1, col: p.o.ch.fx });
+        this.sfx('block');
+      }
+      if (p.hits <= 0 || p.life <= 0 || p.x < this.camX - 50 || p.x > this.camX + VIEW_W + 50) p.dead = true;
+    }
+    for (const p of this.proj) if (p.dead) { if (p.o.proj === p) p.o.proj = null; this.fx.push({ type: 'spark', x: p.x, y: p.y, t: 0, max: 8, col: p.o.ch.fx }); }
+    this.proj = this.proj.filter((p) => !p.dead);
+    this.updateFx();
+  }
+
+  updateFx() { for (const e of this.fx) e.t++; this.fx = this.fx.filter((e) => e.t < e.max); }
+
+  /** Applique un coup. Renvoie true s'il est bloqué. */
+  hit(att, def, h, x, y, isProj, pdir) {
+    const dir = pdir || (att.x <= def.x ? 1 : -1);
+    const special = !!h.type, heavy = h.sfx === 'h' || special;
+    const guard = h.lvl === 'mid' || (h.lvl === 'low' && def.holdDown) || (h.lvl === 'high' && !def.holdDown);
+    const atWall = def.x <= this.camX + 14 || def.x >= this.camX + VIEW_W - 14;
+    const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
+    if (def.canBlock && def.holdBack && guard && h.lvl !== 'throw') {
+      def.set('blockstun'); def.stun = h.bs; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
+      if (special) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
+      if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
+      att.gain(2); def.gain(1.5);
+      this.fx.push({ type: 'block', x, y, t: 0, max: 10 });
+      this.sfx('block'); this.hitstop = 4;
+      return true;
+    }
+    const inCombo = def.state === 'hit' || def.state === 'airhit';
+    const scale = Math.max(0.4, 1 - 0.1 * (inCombo ? att.combo : 0));
+    att.combo = inCombo ? att.combo + 1 : 1; att.comboT = 80;
+    const dmg = dmgBase * scale;
+    def.hp = Math.max(0, def.hp - dmg);
+    att.gain(dmg * 0.75); def.gain(dmg * 0.45);
+    def.flash = 3;
+    const ko = def.hp <= 0;
+    if (def.armor > 0 && def.state === 'attack' && !ko && h.lvl !== 'throw') def.armor--; // encaisse sans broncher
+    else if (def.airborne || h.kd || ko) {
+      const l = ko ? [2.8, 6.4] : h.launch || h.launchAir || [1.7, 4.8];
+      def.set('airhit'); def.move = null; def.drawFlip = 1; def.vx = dir * l[0]; def.vy = l[1]; def.kvx = 0;
+      def.y = Math.max(def.y, 0.01); def.juggle++; def.bounced = false; def.crouching = false;
+    } else {
+      def.hitPose = def.crouching ? 'hitC' : y > 46 ? 'hitHi' : 'hitLo';
+      def.set('hit'); def.move = null; def.drawFlip = 1; def.stun = h.hs; def.kvx = dir * h.push; def.vx = 0;
+      if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
+    }
+    this.fx.push({ type: 'spark', x, y, t: 0, max: heavy ? 14 : 10, big: heavy, col: isProj || special ? att.ch.fx : null });
+    this.sfx(heavy ? 'hitH' : 'hitL');
+    this.hitstop = h.hitstop || 8;
+    if (heavy) this.shake(5);
+    return false;
+  }
+
+  // ---------- Rendu ----------
+  draw(ctx) {
+    const sx = this.shakeT > 0 ? ((this.t & 1) ? 1 : -1) * Math.ceil(this.shakeT / 3) : 0;
+    const cam = Math.round(this.camX) + sx;
+    this.stage.draw(ctx, cam, this.t);
+    if (this.superT > 0) this.drawSuperBg(ctx, cam);
+    const order = this.f[0].state === 'attack' || this.f[1].state === 'hit' ? [1, 0] : [0, 1];
+    for (const i of order) this.f[i].draw(ctx, cam, FLOOR);
+    for (const p of this.proj) this.drawProj(ctx, p, cam);
+    for (const e of this.fx) this.drawFx(ctx, e, cam);
+    if (this.flashT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+    this.drawHud(ctx);
+  }
+
+  drawSuperBg(ctx, cam) {
+    const f = this.superBy, k = this.superT / 46;
+    ctx.fillStyle = 'rgba(8,4,24,0.78)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    const cx = f.x - cam, cy = FLOOR - 50;
+    ctx.fillStyle = f.ch.fx[1];
+    for (let i = 0; i < 26; i++) {
+      const a = i * 0.71 + this.t * 0.07, d = 30 + ((i * 53 + this.t * 9) % 150);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.7), Math.max(2, Math.round(Math.abs(Math.cos(a)) * 14)), 1);
+    }
+    text(ctx, f.ch.super.name, VIEW_W / 2, 176, { scale: 2, color: FIRE, outline: '#1a0a2a', align: 'center' });
+    disc(ctx, cx + f.facing * 8, cy - 10, Math.round(26 * k), 'rgba(255,255,255,0.25)');
+  }
+
+  drawProj(ctx, p, cam) {
+    const [c0, c1, c2] = p.o.ch.fx, x = p.x - cam, y = FLOOR - p.y, s = p.m.size, d = Math.sign(p.vx);
+    if (p.m.ground) { // onde de choc au sol
+      for (let i = 0; i < 5; i++) {
+        const h = 6 + ((p.t * 3 + i * 7) % 16);
+        ctx.fillStyle = i % 2 ? c1 : c2; ctx.fillRect(Math.round(x - d * i * 6) - 2, FLOOR - h, 5, h);
+        ctx.fillStyle = c0; ctx.fillRect(Math.round(x - d * i * 6) - 1, FLOOR - h, 2, 3);
+      }
+      return;
+    }
+    const fl = p.t & 2 ? 1 : 0;
+    for (let i = 3; i >= 1; i--) disc(ctx, x - d * i * 6 * s, y + (i & 1 ? 1 : -1), Math.round((7 - i * 1.6) * s), i === 1 ? c1 : c2);
+    disc(ctx, x, y, Math.round(9 * s) + fl, c2);
+    disc(ctx, x + d, y, Math.round(6.5 * s), c1);
+    disc(ctx, x + d * 2, y, Math.round(3.5 * s) + fl, c0);
+  }
+
+  drawFx(ctx, e, cam) {
+    const x = Math.round(e.x - cam), y = Math.round(FLOOR - e.y), k = e.t / e.max;
+    if (e.type === 'dust') {
+      ctx.fillStyle = k < 0.5 ? '#e8dcc8' : '#a89880';
+      for (const s of [-1, 1]) ctx.fillRect(x + s * Math.round(4 + k * 12) - 2, y - 3 - Math.round(k * 5), 4 - Math.round(k * 2), 3 - Math.round(k * 2));
+    } else if (e.type === 'block') {
+      ctx.fillStyle = k < 0.4 ? '#ffffff' : '#7ec8ff';
+      const r = Math.round(4 + k * 9);
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.fillRect(x + Math.round(Math.cos(a) * r) - 1, y + Math.round(Math.sin(a) * r) - 1, 2, 2); }
+      if (k < 0.5) disc(ctx, x, y, 3, '#d8f0ff');
+    } else {
+      const c = e.col || ['#ffffff', '#ffe04a', '#ff7a14'], R = e.big ? 22 : 13;
+      if (k < 0.55) { disc(ctx, x, y, Math.round(R * 0.45 * (1 - k)), c[1]); disc(ctx, x, y, Math.round(R * 0.25 * (1 - k)), c[0]); }
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + 0.3, d0 = R * k * 0.6, d1 = R * (0.35 + k * 0.75), sz = e.big ? 3 : 2;
+        ctx.fillStyle = c[i % 2 ? 1 : 2];
+        for (const d of [d0, (d0 + d1) / 2, d1]) ctx.fillRect(x + Math.round(Math.cos(a) * d) - 1, y + Math.round(Math.sin(a) * d) - 1, sz - (d === d1 ? 1 : 0), sz - (d === d1 ? 1 : 0));
+      }
+    }
+  }
+
+  drawHud(ctx) {
+    const BW = 128;
+    this.f.forEach((f, i) => {
+      const x0 = i ? VIEW_W / 2 + 18 : VIEW_W / 2 - 18 - BW;
+      ctx.fillStyle = '#0a0a14'; ctx.fillRect(x0 - 2, 11, BW + 4, 12);
+      ctx.fillStyle = '#f4f4f4'; ctx.fillRect(x0 - 1, 12, BW + 2, 10);
+      ctx.fillStyle = '#3a0c10'; ctx.fillRect(x0, 13, BW, 8);
+      const w = Math.round(BW * f.hp / f.ch.hp), wr = Math.round(BW * f.redHp / f.ch.hp);
+      const low = f.hp / f.ch.hp < 0.25 && (this.t & 8);
+      const bar = (wd, c1, c2) => { const x = i ? x0 : x0 + BW - wd; ctx.fillStyle = c1; ctx.fillRect(x, 13, wd, 4); ctx.fillStyle = c2; ctx.fillRect(x, 17, wd, 4); };
+      bar(wr, '#e83a20', '#b01c14');
+      bar(w, low ? '#ffffff' : '#fff06a', low ? '#ffd0a0' : '#f0a81e');
+      text(ctx, f.ch.name, i ? x0 + BW : x0, 26, { color: '#fff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
+      for (let k = 0; k < 2; k++) {
+        const mx = i ? VIEW_W / 2 + 19 + k * 9 : VIEW_W / 2 - 25 - k * 9;
+        ctx.fillStyle = '#0a0a14'; ctx.fillRect(mx - 1, 25, 8, 8);
+        ctx.fillStyle = f.wins > k ? '#ffd23a' : '#4a4a5a'; ctx.fillRect(mx, 26, 6, 6);
+      }
+      // Jauge de puissance
+      const MW = 84, mx = i ? VIEW_W - 14 - MW : 14, full = f.meter >= 100;
+      ctx.fillStyle = '#0a0a14'; ctx.fillRect(mx - 2, 209, MW + 4, 9);
+      ctx.fillStyle = '#f4f4f4'; ctx.fillRect(mx - 1, 210, MW + 2, 7);
+      ctx.fillStyle = '#101830'; ctx.fillRect(mx, 211, MW, 5);
+      const mw = Math.round(MW * f.meter / 100);
+      ctx.fillStyle = full ? ((this.t & 4) ? '#ffffff' : '#ffd23a') : '#38c8ff';
+      ctx.fillRect(i ? mx + MW - mw : mx, 211, mw, 5);
+      text(ctx, full ? 'MAX !' : 'POW', i ? mx - 5 : mx + MW + 5, 210, { color: full ? FIRE : '#9ad8ff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
+      if (f.combo >= 2 && f.comboT > 0) {
+        text(ctx, `${f.combo} COUPS`, i ? VIEW_W - 12 : 12, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });
+      }
+    });
+    // Chrono
+    const secs = String(Math.max(0, Math.ceil(this.timer / 60))).padStart(2, '0');
+    ctx.fillStyle = '#0a0a14'; ctx.fillRect(VIEW_W / 2 - 15, 6, 30, 19);
+    text(ctx, secs, VIEW_W / 2 + 1, 9, { scale: 2, color: this.timer < 600 && (this.t & 16) ? ['#fff', '#fff', '#fbb', '#f88', '#f55', '#f33', '#d11'] : FIRE, align: 'center' });
+
+    const b = this.banner;
+    if (b) {
+      const s = b.big ? 5 : 3, pop = b.t < 6 ? 1 + (6 - b.t) * 0.0 : 1;
+      if (b.t > b.max - 8 && (b.t & 1)) return;
+      const yy = b.big ? 78 : 86;
+      text(ctx, b.text, VIEW_W / 2, yy * pop, { scale: b.t < 4 ? s + 1 : s, color: b.pal || FIRE, outline: '#1a0a2a', align: 'center' });
+      if (b.sub && b.t > 30) text(ctx, b.sub, VIEW_W / 2, yy + 34, { scale: 2, color: ICE, outline: '#1a0a2a', align: 'center' });
+    }
+  }
+}
