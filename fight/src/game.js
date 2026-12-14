@@ -17,7 +17,7 @@ export class Match {
   constructor({ chars, stage, audio, onEnd, roundTime = 99 }) {
     this.stage = stage; this.audio = audio; this.onEnd = onEnd; this.roundTime = roundTime;
     this.f = [new Fighter(chars[0], 0, false), new Fighter(chars[1], 1, chars[0] === chars[1])];
-    this.round = 1; this.t = 0;
+    this.round = 1; this.t = 0; this.width = STAGE_W;
     this.newRound();
   }
 
@@ -32,11 +32,12 @@ export class Match {
   sfx(name) { this.audio.play(name); }
   shake(n) { this.shakeT = Math.max(this.shakeT, n); }
   dust(x, y) { this.fx.push({ type: 'dust', x, y, t: 0, max: 14 }); }
-  superFlash(f) { this.superT = 46; this.superBy = f; this.sfx('super'); }
+  superFlash(f, m) { this.superT = 46; this.superBy = f; this.superMove = m; this.sfx('super'); }
+  burst(x, y, col, big = 0) { this.fx.push({ type: 'spark', x, y, t: 0, max: big ? 16 : 10, big, col }); }
 
   spawn(o, m, strong) {
     const s = o.ch.scale;
-    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : 50 * s, vx: o.facing * m.speed[strong], hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
+    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : 50 * s, vx: o.facing * m.speed[strong], vy: m.air ? -m.fall : 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
     o.proj = p; this.proj.push(p);
     this.sfx('fireball');
   }
@@ -69,14 +70,14 @@ export class Match {
         this.phase = 'win'; this.phaseT = 0;
         const w = this.winner;
         if (w) {
-          w.wins++; w.set('win'); w.vx = 0;
+          w.wins++; w.set('win', 8); w.vx = 0;
           this.banner = { text: `${w.ch.name} GAGNE`, t: 0, max: 150, sub: w.hp >= w.ch.hp ? 'PARFAIT !' : null };
           this.sfx('win');
         } else this.banner = { text: 'EGALITE', t: 0, max: 150 };
       }
     } else if (this.phase === 'win') {
       this.updateFx();
-      for (const f of this.f) { f.f++; f.time++; }
+      a.update(NONE, b, this); b.update(NONE, a, this);
       if (this.phaseT > 160) {
         const w = this.f.find((f) => f.wins >= 2);
         if (w) { this.phase = 'over'; this.onEnd(w.idx); }
@@ -102,7 +103,7 @@ export class Match {
     // Les combattants ne se traversent pas
     const wa = 10 * a.ch.scale * a.ch.bulk, wb = 10 * b.ch.scale * b.ch.bulk;
     const dx = b.x - a.x, min = wa + wb;
-    if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko') {
+    if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
       const push = (min - Math.abs(dx)) / 2, sgn = dx === 0 ? 1 : Math.sign(dx);
       a.x -= sgn * push; b.x += sgn * push;
     }
@@ -114,9 +115,9 @@ export class Match {
     // Projections
     for (const [att, def] of [[a, b], [b, a]]) {
       const m = att.move;
-      if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable) {
-        def.facing = -att.facing;
-        this.hit(att, def, { ...THROW, kd: 1, lvl: 'throw' }, def.x, 50, false);
+      if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable && Math.abs(def.x - att.x) < m.range * att.ch.scale + 10) {
+        def.facing = -att.facing; att.grabbed = true;
+        this.hit(att, def, { ...m, kd: 1, lvl: 'throw' }, def.x, 50, false);
       }
     }
     // Coups (résolus simultanément : les échanges de coups sont possibles)
@@ -130,13 +131,16 @@ export class Match {
     for (const [att, def, hb, x, y] of hits) {
       att.hitId = hb.id; att.confirm = true;
       const blocked = this.hit(att, def, hb.h, x, y, false);
-      if (blocked && att.move && att.move.type === 'rush' && att.move.every >= 30) att.f = att.move.s + att.move.dur[att.strong];
+      const m = att.move;
+      if (blocked && m && m.type === 'rush' && m.every >= 30) att.f = m.s + m.dur[att.strong];
+      if (m && m.type === 'dive') { att.move = null; att.set('jump', 4); att.vy = 4.8; att.vx = -att.facing * 1.5; att.airAtk = true; att.jumpRel = 0; } // rebond
     }
 
     // Projectiles
     for (const p of this.proj) {
       p.t++; p.life--; if (p.cool > 0) p.cool--;
-      p.x += p.vx * (p.cool > 0 ? 0.25 : 1);
+      p.x += p.vx * (p.cool > 0 ? 0.25 : 1); p.y += p.vy;
+      if (p.vy && p.y < 8) { p.dead = true; this.dust(p.x, 0); }
       const r = 8 * p.m.size, box = [p.x - r, p.y - r, p.x + r, p.y + r];
       const def = this.f[1 - p.o.idx], hu = def.hurtbox();
       if (hu && p.cool <= 0 && def.invul <= 0 && overlap(box, hu) && !(def.state === 'airhit' && def.juggle >= 3 && p.hits > 1)) {
@@ -161,12 +165,13 @@ export class Match {
   /** Applique un coup. Renvoie true s'il est bloqué. */
   hit(att, def, h, x, y, isProj, pdir) {
     const dir = pdir || (att.x <= def.x ? 1 : -1);
+    if (h.push === undefined) h = { ...h, push: 2.8 };
     const special = !!h.type, heavy = h.sfx === 'h' || special;
     const guard = h.lvl === 'mid' || (h.lvl === 'low' && def.holdDown) || (h.lvl === 'high' && !def.holdDown);
     const atWall = def.x <= this.camX + 14 || def.x >= this.camX + VIEW_W - 14;
     const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
     if (def.canBlock && def.holdBack && guard && h.lvl !== 'throw') {
-      def.set('blockstun'); def.stun = h.bs; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
+      def.set('blockstun', 2); def.stun = h.bs; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
       if (special) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
       att.gain(2); def.gain(1.5);
@@ -185,11 +190,12 @@ export class Match {
     if (def.armor > 0 && def.state === 'attack' && !ko && h.lvl !== 'throw') def.armor--; // encaisse sans broncher
     else if (def.airborne || h.kd || ko) {
       const l = ko ? [2.8, 6.4] : h.launch || h.launchAir || [1.7, 4.8];
-      def.set('airhit'); def.move = null; def.drawFlip = 1; def.vx = dir * l[0]; def.vy = l[1]; def.kvx = 0;
+      def.set('airhit', 2); def.move = null; def.spinA = 0; def.hidden = false; def.vx = dir * l[0]; def.vy = l[1]; def.kvx = 0;
+      def.tumble = 0; def.spinKO = l[1] >= 6.3; def.airF = 0;
       def.y = Math.max(def.y, 0.01); def.juggle++; def.bounced = false; def.crouching = false;
     } else {
       def.hitPose = def.crouching ? 'hitC' : y > 46 ? 'hitHi' : 'hitLo';
-      def.set('hit'); def.move = null; def.drawFlip = 1; def.stun = h.hs; def.kvx = dir * h.push; def.vx = 0;
+      def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs; def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
     this.fx.push({ type: 'spark', x, y, t: 0, max: heavy ? 14 : 10, big: heavy, col: isProj || special ? att.ch.fx : null });
@@ -222,7 +228,7 @@ export class Match {
       const a = i * 0.71 + this.t * 0.07, d = 30 + ((i * 53 + this.t * 9) % 150);
       ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.7), Math.max(2, Math.round(Math.abs(Math.cos(a)) * 14)), 1);
     }
-    text(ctx, f.ch.super.name, VIEW_W / 2, 176, { scale: 2, color: FIRE, outline: '#1a0a2a', align: 'center' });
+    text(ctx, this.superMove.name, VIEW_W / 2, 176, { scale: 2, color: FIRE, outline: '#1a0a2a', align: 'center' });
     disc(ctx, cx + f.facing * 8, cy - 10, Math.round(26 * k), 'rgba(255,255,255,0.25)');
   }
 

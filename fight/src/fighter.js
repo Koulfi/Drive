@@ -4,12 +4,21 @@ import { NORMALS, THROW } from './data.js';
 export const GRAVITY = 0.42;
 const FREE = { idle: 1, walk: 1, crouch: 1 };
 const P = POSES;
+const c01 = (k) => (k < 0 ? 0 : k > 1 ? 1 : k);
+const out = (k) => 1 - (1 - c01(k)) ** 3;                 // arrivée amortie
+const inn = (k) => c01(k) ** 2;                           // départ lent, fin sèche (frappe)
+const io = (k) => { k = c01(k); return k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; };
+const smooth = (a, b, x) => { const k = c01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
 export class Fighter {
   constructor(ch, idx, alt) {
     this.ch = ch; this.idx = idx;
     this.look = { scale: ch.scale, bulk: ch.bulk, style: ch.style, mat: alt ? ch.mat2 : ch.mat };
     this.sprite = new Sprite();
+    this.ghostPool = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = this.sprite.canvas.width; c.height = this.sprite.canvas.height; return c; });
+    // Ordre de priorité des manipulations : furies, puis « dragon », puis quarts de cercle
+    const sp = ch.specials;
+    this.moves = [ch.super, ch.super2, ...sp.filter((m) => m.motion === 'dp'), ...sp.filter((m) => m.motion !== 'dp')];
     this.meter = 0; this.wins = 0;
     this.reset(0, 1);
   }
@@ -18,14 +27,17 @@ export class Fighter {
     Object.assign(this, {
       x, y: 0, vx: 0, vy: 0, kvx: 0, facing, hp: this.ch.hp, redHp: this.ch.hp, state: 'idle', f: 0, move: null,
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
-      lastRel: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, drawFlip: 1, armor: 0, time: 0, landT: 0,
+      lastRel: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
+      walkPh: 0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
+      trail: [], ghosts: [], hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
     });
   }
 
   get airborne() { return this.y > 0; }
   get free() { return !!FREE[this.state]; }
   get total() { const m = this.move; return m.s + (m.a || 0) + m.r; }
-  set(state) { this.state = state; this.f = 0; }
+  /** Change d'état ; la pose affichée glisse vers la nouvelle en `blend` images. */
+  set(state, blend = 5) { this.state = state; this.f = 0; this.from = this.shown; this.blendN = blend; this.blendT = 0; }
 
   // ---------- Entrées ----------
   has(seq, win, recent = 9) {
@@ -41,6 +53,7 @@ export class Fighter {
     const end3 = this.buf.slice(-4).includes(3);
     return {
       super: this.has([2, 6, 2, 6], 44, 10),
+      super2: this.has([2, 4, 2, 4], 44, 10),
       dp: end3 && (this.has([6, 2, 3], 20, 4) || this.has([6, 3], 12, 4)) && !this.has([2, 3, 6], 10, 2),
       qcf: this.has([2, 3, 6], 18) || this.has([2, 6], 12),
       qcb: this.has([2, 1, 4], 18) || this.has([2, 4], 12),
@@ -52,37 +65,37 @@ export class Fighter {
     const cmd = this.inp.cmd, k = cmd ? cmd.k : this.btn && this.btn.k;
     if (!k) return false;
     const strong = k === 'b' || k === 'd' ? 1 : 0, kind = k === 'a' || k === 'b' ? 'p' : 'k';
-    const ch = this.ch;
-    if (!this.airborne) {
-      const mo = cmd ? {} : this.motions();
-      for (const sp of [ch.super, ...ch.specials]) {
-        const want = cmd ? cmd.sp === sp : mo[sp.motion] && sp.btn === kind;
-        if (!want) continue;
-        if (sp === ch.super && this.meter < 100) continue;
-        if (sp.type === 'proj' && this.proj) continue;
-        if (cancel && this.move === sp) continue;
-        return this.start(sp, strong, game);
-      }
-      if (!cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale + 6)
-        return this.start(THROW, 1, game);
-      if (cmd && (cmd.sp || cmd.throw)) return false;
+    const ch = this.ch, air = this.airborne;
+    const mo = cmd ? {} : this.motions();
+    for (const sp of this.moves) {
+      if (!!sp.air !== air) continue;
+      const want = cmd ? cmd.sp === sp : mo[sp.motion] && sp.btn === kind;
+      if (!want) continue;
+      if ((sp === ch.super || sp === ch.super2) && this.meter < 100) continue;
+      if (sp.type === 'proj' && this.proj) continue;
+      if (cancel && this.move === sp) continue;
+      return this.start(sp, strong, game);
     }
+    if (!air && !cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale + 6)
+      return this.start(THROW, 1, game);
+    if (cmd && (cmd.sp || cmd.throw)) return false;
     if (cancel) {
       const m = this.move;
       if (!(m.chain && (k === 'a' || k === 'c') && this.f >= m.s + m.a)) return false;
     }
-    const id = this.airborne ? 'j' + k : this.inp.down ? 'c' + k : k;
+    const id = air ? 'j' + k : this.inp.down ? 'c' + k : k;
     return this.start(NORMALS[id], strong, game);
   }
 
   start(m, strong, game) {
-    this.move = m; this.strong = strong; this.set('attack');
-    this.hitId = -1; this.confirm = false; this.btn = null; this.phase = 0; this.drawFlip = 1;
-    if (!m.air) this.vx = 0;
+    this.startPose = this.shown;
+    this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
+    this.hitId = -1; this.confirm = false; this.btn = null; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
+    if (!this.airborne) this.vx = 0;
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
     if (m.type) this.gain(5);
-    if (m === this.ch.super) { this.meter = 0; game.superFlash(this); }
+    if (m === this.ch.super || m === this.ch.super2) { this.meter = 0; game.superFlash(this, m); }
     else game.sfx(m.type ? 'special' : 'whoosh');
     return true;
   }
@@ -94,9 +107,17 @@ export class Fighter {
     this.inp = inp; this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
+    if (this.turn > 0) this.turn--;
     if (this.comboT > 0 && --this.comboT === 0) this.combo = 0;
+    for (const q of this.trail) q.life--;
+    if (this.trail.length && this.trail[0].life <= 0) this.trail.shift();
+    for (const g of this.ghosts) g.life--;
+    this.ghosts = this.ghosts.filter((g) => g.life > 0);
     const ch = this.ch;
-    if (this.free && !this.airborne) this.facing = opp.x >= this.x ? 1 : -1;
+    if (this.free && !this.airborne) {
+      const nf = opp.x >= this.x ? 1 : -1;
+      if (nf !== this.facing) { this.facing = nf; this.turn = 6; }
+    }
     const hx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), rel = hx * this.facing;
     this.buf.push(5 + rel + (inp.down ? -3 : inp.up ? 3 : 0));
     if (this.buf.length > 60) this.buf.shift();
@@ -114,14 +135,14 @@ export class Fighter {
       case 'idle': case 'walk': case 'crouch':
         this.crouching = false;
         if (this.tryAttack(opp, game)) break;
-        if (dash) { this.set(dash > 0 ? 'dash' : 'backdash'); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
-        if (inp.up) { this.set('prejump'); this.jumpHx = hx; this.vx = 0; }
-        else if (inp.down) { if (this.state !== 'crouch') this.set('crouch'); this.vx = 0; this.crouching = true; }
-        else if (rel) { if (this.state !== 'walk') this.set('walk'); this.vx = hx * ch.walk * (rel > 0 ? 1 : 0.78); }
-        else { if (this.state !== 'idle') this.set('idle'); this.vx = 0; }
+        if (dash) { this.set(dash > 0 ? 'dash' : 'backdash', 3); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
+        if (inp.up) { this.set('prejump', 2); this.jumpHx = hx; this.vx = 0; }
+        else if (inp.down) { if (this.state !== 'crouch') this.set('crouch', 5); this.vx = 0; this.crouching = true; }
+        else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx = hx * ch.walk * (rel > 0 ? 1 : 0.78); }
+        else { if (this.state !== 'idle') this.set('idle', 7); this.vx = 0; }
         break;
       case 'prejump':
-        if (this.f >= 3) { this.set('jump'); this.vy = ch.jump; this.vx = this.jumpHx * 1.95; this.y = 0.01; this.airAtk = false; }
+        if (this.f >= 3) { this.set('jump', 3); this.vy = ch.jump; this.vx = this.jumpHx * 1.95; this.y = 0.01; this.airAtk = false; this.jumpRel = this.jumpHx * this.facing; }
         break;
       case 'jump':
         if (!this.airAtk && (this.btn || inp.cmd) && this.tryAttack(opp, game)) this.airAtk = true;
@@ -129,75 +150,128 @@ export class Fighter {
       case 'dash':
         this.vx = this.facing * 4.2;
         if (this.f > 2 && this.tryAttack(opp, game)) break;
-        if (this.f >= 12) { this.set('idle'); this.vx = 0; }
+        if (this.f >= 12) { this.set('idle', 6); this.vx = 0; }
         break;
       case 'backdash':
         this.vx = -this.facing * 3.8 * (this.f < 11 ? 1 : 0.3);
-        if (this.f >= 15) { this.set('idle'); this.vx = 0; }
+        if (this.f >= 15) { this.set('idle', 6); this.vx = 0; }
         break;
       case 'attack': this.updateAttack(opp, game); break;
       case 'hit': case 'blockstun':
         this.vx = 0;
-        if (--this.stun <= 0) { this.set(this.holdDown ? 'crouch' : 'idle'); this.crouching = this.holdDown; }
+        if (--this.stun <= 0) { this.set(this.holdDown ? 'crouch' : 'idle', 4); this.crouching = this.holdDown; }
         break;
-      case 'down': if (this.f > 22) { this.set('getup'); this.invul = 16; } break;
-      case 'getup': if (this.f > 14) { this.set('idle'); this.juggle = 0; } break;
+      case 'airhit': this.tumble -= this.spinKO ? 12 : this.tumble > -26 ? 3 : 0; break;
+      case 'down': if (this.f > 20) { this.set('getup', 0); this.invul = 22; } break;
+      case 'getup': if (this.f > 20) { this.set('idle', 4); this.juggle = 0; } break;
     }
 
     // Physique
     this.x += this.vx + this.kvx;
+    if (this.state === 'walk' || this.state === 'dash') this.walkPh += (this.vx * this.facing) / (this.state === 'dash' ? 44 : 27) / ch.scale;
     this.kvx *= 0.84;
     if (Math.abs(this.kvx) < 0.05) this.kvx = 0;
     if (this.airborne) {
+      this.airF++;
       this.vy -= GRAVITY; this.y += this.vy;
       if (this.y <= 0) this.land(game);
     }
+    // Pose affichée : fondu depuis la pose précédente pour qu'aucun mouvement ne saute
+    const target = this.pose();
+    this.shown = this.blendT < this.blendN ? lerpPose(this.from, target, out(++this.blendT / this.blendN), ch.scale) : target;
   }
 
   land(game) {
     this.y = 0; this.vy = 0;
     game.dust(this.x, 0);
+    const m = this.move;
     if (this.state === 'airhit') {
-      if (!this.bounced && this.hp > 0) { this.bounced = true; this.y = 0.01; this.vy = 2.6; this.vx *= 0.5; game.sfx('thud'); return; }
-      this.vx = 0; this.kvx = 0; this.bounced = false;
+      if (!this.bounced && this.hp > 0) { this.bounced = true; this.y = 0.01; this.vy = 2.6; this.vx *= 0.5; this.airF = 0; game.sfx('thud'); return; }
+      this.vx = 0; this.kvx = 0; this.bounced = false; this.tumble = 0; this.spinKO = false;
       game.sfx('thud'); game.shake(4);
-      this.set(this.hp > 0 ? 'down' : 'ko'); this.invul = 999;
-      if (this.hp > 0) this.invul = 40;
-    } else if (this.state === 'attack' && this.move.type === 'rise') { this.phase = 2; this.landT = this.move.r; this.vx = 0; }
-    else if (this.state === 'attack' && this.move.type === 'rush') { /* reste au sol */ }
-    else { this.vx = 0; this.set('idle'); this.move = null; }
+      this.set(this.hp > 0 ? 'down' : 'ko', 3); this.invul = this.hp > 0 ? 44 : 999;
+    } else if (this.state === 'attack' && m.type === 'rush') { /* reste dans son élan */ }
+    else if (this.state === 'attack' && m.type) {
+      this.phase = 2; this.landT = m.air && m.type === 'proj' ? 6 : m.r; this.vx = 0;
+      if (m.hitOn === 'down') { game.shake(6); game.sfx('thud'); }
+    } else {
+      this.vx = 0; this.move = null;
+      this.set('idle', 7); this.from = lerpPose(this.from, P.landing, 0.75, this.ch.scale);
+    }
   }
 
   updateAttack(opp, game) {
     const m = this.move, f = this.f;
     if (m.cancel && this.confirm && !this.airborne && this.btn && this.tryAttack(opp, game, true)) return;
-    if (!m.type) {
-      if (m.air) return;                       // se termine à l'atterrissage
-      if (f >= this.total) this.endAttack();
-    } else if (m.type === 'proj') {
-      if (f === m.s) game.spawn(this, m, this.strong);
-      if (f >= m.s + m.r) this.endAttack();
-    } else if (m.type === 'rise') {
-      if (this.phase === 0 && f >= m.s) { this.phase = 1; this.vy = m.vy[this.strong]; this.vx = m.vx * this.facing; this.y = 0.01; this.invul = m.invul; }
-      else if (this.phase === 2 && --this.landT <= 0) this.endAttack();
-    } else if (m.type === 'rush') {
-      const dur = m.dur[this.strong];
-      if (f < m.s) this.vx = 0;
-      else if (f < m.s + dur) { this.vx = m.vx * this.facing; if (m.spin) this.drawFlip = Math.floor((f - m.s) / 4) % 2 ? -1 : 1; if (f % 6 === 0) game.dust(this.x, 0); }
-      else { this.vx = 0; this.drawFlip = 1; if (f >= m.s + dur + m.r) this.endAttack(); }
+    if (this.phase === 2) { if (--this.landT <= 0) this.endAttack(); return; }
+    switch (m.type) {
+      case undefined:
+        if (!m.air && f >= this.total) this.endAttack();
+        break;
+      case 'grab':
+        if (f >= m.s + m.a + (this.grabbed ? m.r : m.r - 8)) this.endAttack();
+        if (this.grabbed && m.quake && f === m.s + 12) { game.shake(10); game.sfx('thud'); }
+        break;
+      case 'proj':
+        if (f === m.s) { game.spawn(this, m, this.strong); if (m.air) { this.vx = -this.facing * 1.1; this.vy = 2.6; } }
+        if (!m.air && f >= m.s + m.r) this.endAttack();
+        break;
+      case 'rise':
+        if (this.phase === 0 && f >= m.s) { this.phase = 1; this.vy = m.vy[this.strong]; this.vx = m.vx * this.facing; this.y = 0.01; this.invul = m.invul; this.airF = 0; this.airT = (2 * this.vy) / GRAVITY; }
+        break;
+      case 'dive':
+        if (f < m.s) { this.vx = 0; this.vy = 1 + GRAVITY; }
+        else { this.phase = 1; this.vx = m.vx * this.facing; this.vy = -m.vy + GRAVITY; }
+        break;
+      case 'tele': {
+        const end = m.s + m.gone;
+        this.hidden = f >= m.s && f < end;
+        if (f === m.s) { this.invul = m.gone + 4; game.burst(this.x, 50 * this.ch.scale, this.ch.fx); }
+        if (f === end) {
+          const side = opp.x >= this.x ? 1 : -1;
+          this.x = opp.x + (this.strong ? side : -side) * 46 * this.ch.scale;
+          this.x = Math.max(16, Math.min(game.width - 16, this.x));
+          this.facing = opp.x >= this.x ? 1 : -1;
+          game.burst(this.x, 50 * this.ch.scale, this.ch.fx); game.sfx('special');
+        }
+        if (f >= end + m.r) this.endAttack();
+        break;
+      }
+      case 'rush': {
+        const dur = m.dur[this.strong];
+        if (f < m.s) this.vx = 0;
+        else if (f < m.s + dur) {
+          this.vx = m.vx * this.facing;
+          if (f === m.s) {
+            if (m.hop) { this.y = 0.01; this.vy = m.hop; }
+            if (m.burst) game.burst(this.x + this.facing * 38 * this.ch.scale, 52 * this.ch.scale, this.ch.fx, 1);
+          }
+          if (m.quake && f === m.s + 3) { game.shake(8); game.sfx('thud'); game.dust(this.x + this.facing * 30, 0); game.dust(this.x + this.facing * 46, 0); }
+          if (m.spin) this.spinA += 0.42;
+          if (f % 6 === 0 && !this.airborne) game.dust(this.x, 0);
+        } else { this.vx = 0; this.spinA = 0; if (f >= m.s + dur + m.r) this.endAttack(); }
+        break;
+      }
     }
   }
 
-  endAttack() { this.move = null; this.armor = 0; this.drawFlip = 1; this.set(this.holdDown ? 'crouch' : 'idle'); this.crouching = this.holdDown; }
+  endAttack() {
+    this.move = null; this.armor = 0; this.spinA = 0; this.hidden = false;
+    this.set(this.holdDown ? 'crouch' : 'idle', 5); this.crouching = this.holdDown;
+  }
 
   // ---------- Boîtes de collision ----------
   /** Renvoie { id, box:[x0,y0,x1,y1], h } pour le coup actif, sinon null. */
   hitbox() {
     const m = this.move;
-    if (this.state !== 'attack' || !m || m.throw || m.type === 'proj') return null;
+    if (this.state !== 'attack' || !m || m.throw || m.type === 'proj' || m.type === 'tele' || this.phase === 2) return null;
     const f = this.f;
     let id = 0, h = m;
-    if (m.type === 'rise') { if (this.phase !== 1 || this.vy <= 0) return null; h = { ...m, dmg: m.dmg[this.strong] }; }
+    if (m.type === 'rise') {
+      if (this.phase !== 1 || (m.hitOn === 'down' ? this.vy >= 0 : this.vy <= 0)) return null;
+      h = { ...m, dmg: m.dmg[this.strong] };
+      if (m.every) { id = Math.floor(this.airF / m.every); if (this.vy < m.every * GRAVITY + 0.3) h = { ...h, ...m.last }; }
+    } else if (m.type === 'dive') { if (this.phase !== 1) return null; }
     else if (m.type === 'rush') {
       const dur = m.dur[this.strong];
       if (f < m.s || f >= m.s + dur) return null;
@@ -210,60 +284,148 @@ export class Fighter {
   }
 
   hurtbox() {
-    if (this.state === 'down' || this.state === 'ko' || this.state === 'getup') return null;
-    const s = this.ch.scale, w = 11 * s * this.ch.bulk;
-    if (this.airborne) return [this.x - w, this.y + 8 * s, this.x + w, this.y + 70 * s];
-    return [this.x - w, 0, this.x + w, (this.crouching ? 58 : 80) * s];
+    if (this.hidden || this.state === 'down' || this.state === 'ko' || this.state === 'getup') return null;
+    const s = this.ch.scale, w = 10 * s * this.ch.bulk;
+    if (this.airborne) return [this.x - w, this.y + 8 * s, this.x + w, this.y + 68 * s];
+    return [this.x - w, 0, this.x + w, (this.crouching ? 56 : 78) * s];
   }
 
-  get throwable() { return !this.airborne && this.invul <= 0 && (this.free || this.state === 'attack' || this.state === 'dash') && this.state !== 'prejump'; }
+  get throwable() { return !this.airborne && !this.hidden && this.invul <= 0 && (this.free || this.state === 'attack' || this.state === 'dash') && this.state !== 'prejump'; }
   get canBlock() { return !this.airborne && (this.free || this.state === 'blockstun'); }
 
-  // ---------- Animation ----------
+  // ---------- Animation (continue, 60 images par seconde) ----------
   pose() {
     const s = this.ch.scale, f = this.f, t = this.time;
-    const q = (k) => Math.round(k * 3) / 3; // interpolation « par paliers », façon sprites dessinés
+    const L = (a, b, k) => lerpPose(a, b, c01(k), s), X = (a, b, k) => lerpPose(a, b, k, s);
     const base = this.crouching ? P.crouch : P.stance;
-    const L = (a, b, k) => lerpPose(a, b, Math.max(0, Math.min(1, k)), s);
     switch (this.state) {
-      case 'idle': return L(P.stance, P.idle2, q(0.5 + 0.5 * Math.sin(t * 0.11)));
-      case 'walk': { const c = [P.walk1, P.stance, P.walk2, P.stance], i = Math.floor(f / 7) % 4; return L(c[i], c[(i + 1) % 4], q((f % 7) / 7)); }
-      case 'crouch': return L(P.stance, P.crouch, f / 4);
-      case 'prejump': return L(P.stance, P.crouch, 0.6);
-      case 'jump': return L(P.jumpUp, P.jumpFall, q((2 - this.vy) / 5));
-      case 'dash': return P.dash;
-      case 'backdash': return P.backdash;
-      case 'blockstun': return this.crouching ? P.blockC : P.blockS;
-      case 'hit': return L(P[this.hitPose], base, 1 - this.stun / 6);
-      case 'airhit': return this.vy > -3 ? P.airhit : L(P.airhit, P.lying, q((-this.vy - 3) / 4) * 0.6);
-      case 'down': case 'ko': return P.lying;
-      case 'getup': return f < 8 ? L(P.lying, P.getup, f / 8) : L(P.getup, P.stance, (f - 8) / 6);
-      case 'win': return L(P.stance, P.win, q(f / 14));
-      case 'attack': {
-        const m = this.move, wind = P[m.pose[0]], hit = P[m.pose[1]];
-        const rest = m.air ? P.jumpUp : base;
-        if (m.type === 'rise') return this.phase === 0 ? L(rest, wind, f / m.s) : this.phase === 2 ? P.crouch : this.vy > -1 ? hit : P.jumpFall;
-        const act = m.type === 'proj' ? 10 : m.type === 'rush' ? m.dur[this.strong] : m.a;
-        if (f < m.s) { const k = f / m.s; return k < 0.6 ? L(rest, wind, q(k / 0.6)) : L(wind, hit, q((k - 0.6) / 0.4)); }
-        if (f < m.s + act || m.air) return hit;
-        return L(hit, rest, q((f - m.s - act) / Math.max(1, (m.type === 'proj' ? m.r - 10 : m.r))));
+      case 'idle': { // respiration : torse, bras et genoux ondulent avec un léger décalage
+        const b = Math.sin(t * 0.085), b2 = Math.sin(t * 0.085 - 0.9);
+        return { t: 6 + 1.8 * b, h: -1.2 * b, af: [35 + 3 * b2, 125 - 5 * b2], ab: [-15 + 2.5 * b2, 95 - 4 * b2], lf: [22 + 3 * b, -8 - 3.5 * b], lb: [-10 - 2 * b, -30 - 3.5 * b] };
       }
+      case 'walk': case 'dash': { // cycle de pas piloté par la distance parcourue (les pieds ne glissent pas)
+        const run = this.state === 'dash', a = this.walkPh * Math.PI * 2, s1 = Math.sin(a), c1 = Math.cos(a);
+        const A = run ? 44 : 15, K = run ? 52 : 26, B = run ? 22 : 9;
+        return {
+          t: (run ? 30 : 6) + 1.6 * Math.sin(a * 2), h: run ? -18 : 0,
+          af: run ? [20 - 52 * s1, 100 - 30 * s1] : [35 - 6 * s1, 125 - 5 * s1], ab: run ? [-20 + 52 * s1, 70 + 30 * s1] : [-15 + 7 * s1, 95 + 6 * s1],
+          lf: [22 + A * s1, -8 + B * s1 - K * Math.max(0, c1)], lb: [-10 - A * s1, -30 - B * s1 - K * Math.max(0, -c1)],
+        };
+      }
+      case 'crouch': { const b = Math.sin(t * 0.085) * 2; return L(P.stance, { ...P.crouch, t: 30 + b, af: [40 + b, 130 - b] }, out(f / 5)); }
+      case 'prejump': return L(P.stance, P.crouch, 0.3 + f * 0.14);
+      case 'jump': {
+        const vy = this.vy, v0 = this.ch.jump;
+        let p = vy > 3 ? L(P.launch, P.jumpUp, io((v0 - vy) / (v0 - 3))) : L(P.jumpUp, P.jumpFall, io((-1 - vy) / 4));
+        if (this.jumpRel && !this.airAtk) { // saut dirigé : salto groupé
+          const k = smooth(0.14, 0.86, this.airF / ((2 * v0) / GRAVITY));
+          p = { ...L(p, P.tuck, Math.sin(k * Math.PI) * 1.4), rot: this.jumpRel * 360 * k };
+        }
+        return p;
+      }
+      case 'backdash': return L(P.backdash, P.stance, (f - 10) / 5);
+      case 'blockstun': return X(this.crouching ? P.blockC : P.blockS, this.crouching ? P.hitC : P.hitHi, 0.2 * Math.min(1, this.stun / 8));
+      case 'hit': {
+        const hp = P[this.hitPose];
+        if (f <= 3) return X(base, hp, out(f / 3) * 1.14);
+        return this.stun < 9 ? L(hp, base, io(1 - this.stun / 9)) : X(base, hp, 1 + 0.14 * Math.max(0, 1 - (f - 3) / 5));
+      }
+      case 'airhit': return { ...P.airhit, rot: this.tumble };
+      case 'down': case 'ko': return P.lying;
+      case 'getup': return f < 8 ? L(P.lying, P.kip, io(f / 8)) : f < 15 ? L(P.kip, P.getup, io((f - 8) / 7)) : L(P.getup, P.stance, io((f - 15) / 6));
+      case 'win': return f < 16 ? L(P.stance, P.win, out(f / 16)) : L(P.win, P.win2, 0.5 + 0.5 * Math.sin((f - 16) * 0.2));
+      case 'attack': return this.attackPose(L, X, base);
     }
     return P.stance;
   }
 
+  attackPose(L, X, base) {
+    const m = this.move, f = this.f, wind = P[m.pose[0]], hit = P[m.pose[1]];
+    const from = this.startPose, rest = m.air ? P.jumpFall : base;
+    // Préparation (amortie) puis frappe (sèche), avec un léger dépassement au moment de l'impact
+    const windup = (n) => { const k = f / n; return k < 0.55 ? L(from, wind, out(k / 0.55)) : X(wind, hit, inn((k - 0.55) / 0.45)); };
+    const strike = (k) => X(wind, hit, 1 + 0.11 * (1 - c01(k)));
+    if (this.phase === 2) return L(P.landing, rest, io(1 - this.landT / Math.max(1, m.r)));
+    switch (m.type) {
+      case 'rise': {
+        if (this.phase === 0) return L(from, wind, out(f / m.s));
+        const k = c01(this.airF / this.airT);
+        if (m.hitOn === 'down') return this.vy > 0 ? L(wind, P.tuck, out(this.airF / 8)) : L(P.tuck, hit, out(-this.vy / 2.5));
+        const p = this.vy > -1.5 || m.flip ? X(wind, hit, 1 + 0.1 * Math.max(0, 1 - this.airF / 6)) : L(hit, P.jumpFall, io((-1.5 - this.vy) / 3));
+        return m.flip ? { ...p, rot: m.flip * 360 * smooth(0.05, 0.9, k) } : p;
+      }
+      case 'dive': return f < m.s ? L(from, wind, out(f / m.s)) : L(wind, hit, out((f - m.s) / 3));
+      case 'tele': return L(from, hit, out(f / 5));
+      case 'grab': case undefined: if (m.throw) {
+        if (f < m.s) return L(from, wind, out(f / m.s));
+        if (!this.grabbed && m.type) return L(wind, rest, io((f - m.s - 4) / 14));
+        return f < m.s + 9 ? L(wind, P.hamW, out((f - m.s) / 9) * (m.type ? 1 : 0.25)) : f < m.s + 16 ? L(m.type ? P.hamW : wind, P.slam, inn((f - m.s - 9) / 5)) : L(P.slam, rest, io((f - m.s - 18) / 12));
+      } break;
+      case 'proj':
+        if (m.air) return f < m.s ? L(from, hit, inn(f / m.s)) : hit;
+        if (f < m.s) return windup(m.s);
+        return f < m.s + 10 ? strike((f - m.s) / 10) : L(hit, rest, io((f - m.s - 10) / (m.r - 10)));
+      case 'rush': {
+        const dur = m.dur[this.strong];
+        if (f < m.s) return windup(m.s);
+        if (f >= m.s + dur) return L(hit, rest, io((f - m.s - dur) / m.r));
+        if (m.alt) { // rafale : alterne deux frappes
+          const c = ((f - m.s) % (m.every * 2)) / m.every, B = P[m.alt[1]];
+          return c < 1 ? L(B, hit, out(c * 1.6)) : L(hit, B, out((c - 1) * 1.6));
+        }
+        return strike((f - m.s) / 6);
+      }
+    }
+    if (f < m.s) return windup(m.s);
+    if (m.air) return strike((f - m.s) / 5);
+    return f < m.s + m.a ? strike((f - m.s) / m.a) : L(hit, rest, io((f - m.s - m.a) / m.r));
+  }
+
   draw(ctx, camX, floorY) {
-    const img = this.sprite.render(this.look, this.pose(), this.flash > 0, this.time);
-    const shake = this.state === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
-    const sx = Math.round(this.x - camX) + shake, sy = Math.round(floorY - this.y);
+    const tick = this.drawnAt !== this.time;
+    this.drawnAt = this.time;
+    const st = this.state, m = this.move;
+    const cl = (v) => Math.max(-8, Math.min(8, v));
+    const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
+    const img = this.sprite.render(this.look, this.shown, { flash: this.flash > 0, expr, step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
+    this.lastX = this.x; this.lastY = this.y;
+    const shake = st === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
+    const sx = Math.round(this.x - camX) + shake, sy = Math.round(floorY - this.y), S = this.sprite;
+    // Demi-tour et toupie : le sprite pivote autour de son axe vertical
+    let k = this.turn > 0 ? 1 - 2 * (this.turn / 6) ** 2 : 1;
+    if (this.spinA) k *= Math.cos(this.spinA);
+    if (Math.abs(k) < 0.18) k = k < 0 ? -0.18 : 0.18;
+    const scaleX = this.facing * k;
+    const special = st === 'attack' && m && m.type && m.type !== 'proj';
+
+    // Images rémanentes (course, coups spéciaux)
+    for (const g of this.ghosts) {
+      ctx.save(); ctx.globalAlpha = 0.16 * g.life; ctx.translate(Math.round(g.x - camX), Math.round(floorY - g.y)); ctx.scale(g.sx, 1);
+      ctx.drawImage(g.c, -S.ox, -S.oy); ctx.restore();
+    }
+    if (this.hidden) return;
+    if (st === 'attack' && m && m.type === 'tele' && (this.time & 1)) return; // scintillement avant/après la disparition
     // Ombre au sol
     ctx.fillStyle = 'rgba(0,0,0,0.38)';
     const w = Math.round((17 - Math.min(9, this.y * 0.1)) * this.ch.scale * this.ch.bulk);
     ctx.fillRect(sx - w, floorY - 1, w * 2, 3); ctx.fillRect(sx - w + 3, floorY - 2, w * 2 - 6, 5);
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.scale(this.facing * this.drawFlip, 1);
-    ctx.drawImage(img, -this.sprite.ox, -this.sprite.oy);
-    ctx.restore();
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(scaleX, 1); ctx.drawImage(img, -S.ox, -S.oy); ctx.restore();
+
+    if (tick && (special || st === 'dash' || st === 'backdash') && this.time % 3 === 0) {
+      const c = this.ghostPool[(this.time / 3) & 3], g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+      this.ghosts.push({ c, x: this.x, y: this.y, sx: scaleX, life: 4 });
+      if (this.ghosts.length > 3) this.ghosts.shift();
+    }
+    // Traînée du poing ou du pied pendant les coups appuyés
+    if (st === 'attack' && m && m.trail && m.limb && this.phase !== 2 && this.f >= m.s - 3 && (m.type || this.f < m.s + (m.a || 0) + 2)) {
+      if (tick) { const j = S.joints[m.limb]; this.trail.push({ x: this.x + scaleX * j[0], y: this.y - j[1], life: 7 }); if (this.trail.length > 9) this.trail.shift(); }
+    } else if (tick && this.trail.length) this.trail.shift();
+    const T = this.trail, fx = this.ch.fx;
+    for (let i = 1; i < T.length; i++) {
+      const a = T[i - 1], b = T[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2)), wd = Math.max(1, Math.round(b.life * 0.55));
+      ctx.fillStyle = b.life > 5 ? '#ffffff' : m && m.type ? (b.life > 3 ? fx[1] : fx[2]) : (b.life > 3 ? '#fff2b0' : '#f0a040');
+      for (let q = 0; q <= n; q++) ctx.fillRect(Math.round(a.x + (b.x - a.x) * q / n - camX - wd / 2), Math.round(floorY - (a.y + (b.y - a.y) * q / n) - wd / 2), wd, wd);
+    }
   }
 }

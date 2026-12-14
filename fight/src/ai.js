@@ -7,7 +7,8 @@ export class CPU {
     const lv = this.level, react = [0.3, 0.55, 0.85][lv], aggr = [0.4, 0.6, 0.8][lv];
     const d = Math.abs(opp.x - me.x), toward = opp.x > me.x ? 'right' : 'left', away = opp.x > me.x ? 'left' : 'right';
     const R = Math.random;
-    const sp = (type) => me.ch.specials.find((s) => s.type === type);
+    const sp = (...tags) => { const l = me.ch.specials.filter((s) => tags.includes(s.ai) && !s.air); return l[(R() * l.length) | 0] || null; };
+    const sup = () => (R() < 0.5 ? me.ch.super : me.ch.super2);
 
     // Défense : décide une fois par menace s'il faut bloquer
     const pr = game.proj.find((p) => p.o === opp && Math.abs(p.x - me.x) < 60 && Math.sign(p.vx) === Math.sign(me.x - p.x));
@@ -25,16 +26,20 @@ export class CPU {
     if (!opp.airborne) this.jumpSeen = false;
     else if (!this.jumpSeen && opp.state === 'jump' && opp.vy < 2 && d < 78 && me.free) {
       this.jumpSeen = true;
-      if (R() < react) { o.cmd = R() < 0.7 ? { k: 'b', sp: sp('rise') } : null; if (!o.cmd) { o.down = true; o.b = true; } return o; }
+      if (R() < react) { o.cmd = R() < 0.7 ? { k: 'b', sp: sp('aa') } : null; if (!o.cmd) { o.down = true; o.b = true; } return o; }
     }
     // Enchaînement : annule un coup qui touche en coup spécial
     if (me.state === 'attack' && me.confirm && me.move.cancel && !me.move.type && R() < react * 0.2) {
-      const s = me.meter >= 100 && R() < 0.6 ? me.ch.super : R() < 0.5 ? sp('rush') : sp('rise');
+      const s = me.meter >= 100 && R() < 0.6 ? sup() : R() < 0.5 ? sp('rush', 'close') : sp('aa', 'close');
       o.cmd = { k: R() < 0.5 ? 'b' : 'd', sp: s };
       return o;
     }
     // Coup sauté déclenché en fin de saut
-    if (me.state === 'jump' && this.airHit && me.vy < 1 && d < 70) { this.airHit = false; o[R() < 0.5 ? 'd' : 'b'] = true; return o; }
+    if (me.state === 'jump' && this.airHit && me.vy < 1 && d < 110) {
+      const as = me.ch.specials.find((s) => s.air);
+      if (as && R() < 0.45 && (d > 40 || as.type === 'dive')) { this.airHit = false; o.cmd = { k: R() < 0.5 ? 'a' : 'b', sp: as }; return o; }
+      if (d < 70) { this.airHit = false; o[R() < 0.5 ? 'd' : 'b'] = true; return o; }
+    }
 
     const p = this.plan;
     if (p && p.t-- > 0) { for (const k of p.hold) o[k] = true; if (p.press) { o[p.press] = true; p.press = null; } if (p.cmd) { o.cmd = p.cmd; p.cmd = null; } return o; }
@@ -45,9 +50,9 @@ export class CPU {
 
     const go = (hold, t, press, cmd) => { this.plan = { hold, t, press, cmd }; };
     const r = R();
-    if (me.meter >= 100 && d < 150 && r < 0.12 * aggr) return go([], 2, null, { k: 'b', sp: me.ch.super }), o;
+    if (me.meter >= 100 && d < 150 && r < 0.12 * aggr) return go([], 2, null, { k: 'b', sp: d < 60 || R() < 0.5 ? sup() : me.ch.super }), o;
     if (d > 130) {
-      const fb = sp('proj');
+      const fb = sp('zone', 'trap');
       if (fb && !fb.ground && !me.proj && r < 0.3 + 0.2 * aggr) go([], 2, null, { k: R() < 0.5 ? 'a' : 'b', sp: fb });
       else if (r < 0.8) go([toward], 18 + ((R() * 24) | 0));
       else if (r < 0.9) { go([toward, 'up'], 4); this.airHit = true; }
@@ -56,7 +61,7 @@ export class CPU {
       if (r < 0.34 * aggr + 0.1) go([toward], 10 + ((R() * 16) | 0));
       else if (r < 0.5) { go([toward, 'up'], 4); this.airHit = true; }
       else if (r < 0.62 && d < 82) go([], 2, 'd');
-      else if (r < 0.74) { const s = sp('proj'); if (s && !me.proj && (!s.ground || d < 100)) go([], 2, null, { k: 'b', sp: s }); else go([toward], 12); }
+      else if (r < 0.74) { const s = sp('zone', 'trap', 'tele'); if (s && !(s.type === 'proj' && me.proj) && (!s.ground || d < 100)) go([], 2, null, { k: R() < 0.5 ? 'a' : 'b', sp: s }); else go([toward], 12); }
       else if (r < 0.84 && d < 110) go([], 2, null, { k: 'd', sp: sp('rush') });
       else if (r < 0.92) go([away], 14);
       else go([], 10);
@@ -66,7 +71,8 @@ export class CPU {
       else if (r < 0.58) go([], 2, 'b');
       else if (r < 0.68 && d < 40) go([], 2, null, { k: 'b', throw: true });
       else if (r < 0.78) go(['down'], 3, 'd');
-      else if (r < 0.84) go([], 2, null, { k: 'a', sp: sp('rise') });
+      else if (r < 0.8) go([], 2, null, { k: 'a', sp: sp('aa') });
+      else if (r < 0.88) go([], 2, null, { k: 'b', sp: sp('close', 'grab', 'escape', 'tele') || sp('aa') });
       else if (r < 0.94) go([away], 16);
       else go([away, 'up'], 4);
     }
