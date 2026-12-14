@@ -1,5 +1,5 @@
 import { Match, VIEW_W, VIEW_H } from './game.js';
-import { CHARS } from './data.js';
+import { CHARS, classic, simple } from './data.js';
 import { Sprite, POSES, lerpPose } from './sprite.js';
 import { makeStages } from './stages.js';
 import { text, FIRE, ICE } from './font.js';
@@ -32,7 +32,7 @@ const portraits = CHARS.map((ch) => [ch.mat, ch.mat2].map((mat) => {
   sp.render({ scale: ch.scale, bulk: ch.bulk, style: ch.style, mat }, POSES.stance);
   return sp;
 }));
-const animSprite = new Sprite();
+const animSprite = new Sprite(), liveSprites = CHARS.map(() => new Sprite());
 
 // ---------- État global ----------
 const G = {
@@ -104,15 +104,17 @@ function update() {
     case 'vs': if (G.t > 110 || (m1.ok && G.t > 20)) startMatch(); break;
     case 'fight': {
       const M = G.match;
-      if (input.tapped('Escape') || input.tapped('KeyP') || input.tapped('Enter')) { if (G.result === null) { G.paused = !G.paused; G.cursor = 0; audio.play('move'); } }
+      if (input.tapped('Escape') || input.tapped('KeyP') || input.tapped('Enter')) { if (G.result === null) { G.paused = !G.paused; G.cursor = 0; G.list = false; audio.play('move'); } }
       if (G.paused) {
-        if (m1.up || m1.down) { G.cursor ^= 1; audio.play('move'); }
-        if (m1.ok && !input.tapped('Enter')) { if (G.cursor === 0) G.paused = false; else { audio.music(false); go('title'); } }
+        if (G.list) { if (m1.ok || m1.back) G.list = false; break; }
+        if (m1.up || m1.down) { G.cursor = (G.cursor + (m1.up ? 2 : 1)) % 3; audio.play('move'); }
+        if (m1.ok && !input.tapped('Enter')) { if (G.cursor === 0) G.paused = false; else if (G.cursor === 1) G.list = true; else { audio.music(false); go('title'); } }
         break;
       }
       const i1 = G.demo ? G.cpu0.read(M.f[0], M.f[1], M) : input.player(0, G.mode !== 'versus');
       const i2 = G.cpu ? G.cpu.read(M.f[1], M.f[0], M) : input.player(1);
       M.update(i1, i2);
+      document.body.classList.toggle('fury', M.f[0].meter >= 100 && M.phase === 'fight');
       if (G.result !== null && ++G.endT > 30) {
         audio.music(false);
         if (G.mode === 'versus') go('rematch');
@@ -158,11 +160,27 @@ function portrait(ci, alt, x, y, scale, flip, live) {
   const ch = CHARS[ci];
   let img = portraits[ci][alt ? 1 : 0].canvas, sp = portraits[ci][0];
   if (live) {
-    const p = lerpPose(POSES.stance, POSES.idle2, Math.round((0.5 + 0.5 * Math.sin(G.t * 0.11)) * 3) / 3, ch.scale);
-    img = animSprite.render({ scale: ch.scale, bulk: ch.bulk, style: ch.style, mat: alt ? ch.mat2 : ch.mat }, p, false, G.t);
+    const b = Math.sin(G.t * 0.085), b2 = Math.sin(G.t * 0.085 - 0.9), P = POSES.stance;
+    const p = { ...P, t: 6 + 1.8 * b, af: [35 + 3 * b2, 125 - 5 * b2], ab: [-15 + 2.5 * b2, 95 - 4 * b2], lf: [22 + 3 * b, -8 - 3.5 * b], lb: [-10 - 2 * b, -30 - 3.5 * b] };
+    img = (live.render ? live : animSprite).render({ scale: ch.scale, bulk: ch.bulk, style: ch.style, mat: alt ? ch.mat2 : ch.mat }, p, {});
   }
   ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -scale : scale, scale);
   ctx.drawImage(img, -sp.ox, -sp.oy); ctx.restore();
+}
+
+function moveList() {
+  const cols = G.mode === 'versus' ? [0, 1] : [0];
+  cols.forEach((pi) => {
+    const ch = CHARS[G.sel[pi]], x = cols.length > 1 ? 8 + pi * 160 : 70;
+    text(ctx, ch.name, x, 8, { scale: 2, color: FIRE, outline: DARK });
+    [...ch.specials, ch.super, ch.super2].forEach((sp, i) => {
+      const y = 32 + i * 19 + (i >= ch.specials.length ? 8 : 0), sup = i >= ch.specials.length;
+      text(ctx, sp.name, x, y, { color: sup ? '#ffd23a' : '#fff', shadow: '#0a0a14' });
+      text(ctx, simple(sp, ch), x + 6, y + 9, { color: sup ? FIRE : '#7dff9a', shadow: '#0a0a14' });
+      if (cols.length === 1) text(ctx, `OU ${classic(sp)}`, x + 86, y + 9, { color: '#9ad8ff', shadow: '#0a0a14' });
+    });
+  });
+  line('SP : SPECIAL   P : POING   K : PIED   FURIES : JAUGE MAX', 212, '#a8a8c0');
 }
 
 function draw() {
@@ -184,16 +202,16 @@ function draw() {
     case 'controls':
       backdrop(2, 0.72);
       title('COMMANDES', 14, 2);
-      [['', 'JOUEUR 1', 'JOUEUR 2'], ['BOUGER', 'Z Q S D', 'FLECHES'], ['POING', 'U / I', 'O / P'], ['PIED', 'J / K', 'L / M']].forEach(([a, b, c], i) => {
+      [['', 'JOUEUR 1', 'JOUEUR 2'], ['BOUGER', 'Z Q S D', 'FLECHES'], ['POING', 'U / I', 'O / P'], ['PIED', 'J / K', 'L / M'], ['SPECIAL', 'ESPACE', 'MAJ DROITE']].forEach(([a, b, c], i) => {
         line(a, 40 + i * 12, '#ffd23a', 'left', 24); line(b, 40 + i * 12, '#fff', 'left', 110); line(c, 40 + i * 12, '#fff', 'left', 210);
       });
-      line('GARDE : RECULER   COURSE : AVANT X2', 96, '#9ad8ff');
-      line('PROJECTION : DIRECTION + POING FORT', 108, '#9ad8ff');
-      line('COUPS SPECIAUX', 126, '#ffd23a');
-      line('BAS, BAS-AVANT, AVANT + POING OU PIED', 138);
-      line('BAS, BAS-ARRIERE, ARRIERE + PIED', 150);
-      line('AVANT, BAS, BAS-AVANT + POING', 162);
-      line('FURIE (JAUGE MAX) : BAS, AVANT X2 + POING', 178, FIRE);
+      line('GARDE : RECULER   COURSE : AVANT X2', 102, '#9ad8ff');
+      line('PROJECTION : DIRECTION + POING FORT', 112, '#9ad8ff');
+      line('COUPS SPECIAUX : SPECIAL + UNE DIRECTION', 126, '#7dff9a');
+      line('SEUL  →  ←  ↓  ↑  OU EN SAUT : UN COUP CHACUN', 138);
+      line('FURIES (JAUGE MAX) : SPECIAL + COUP FORT', 150, '#ffd23a');
+      line('CLASSIQUE : ↓↘→  ↓↙←  →↓↘  + POING OU PIED', 164, '#9ad8ff');
+      line('LISTE COMPLETE : PAUSE PENDANT LE COMBAT', 180, FIRE);
       line('P : PAUSE   M : SON   V : FILTRE ECRAN', 204, '#a8a8c0');
       break;
     case 'select': {
@@ -204,7 +222,7 @@ function draw() {
         ctx.fillStyle = '#0a0a14'; ctx.fillRect(x - 2, y - 2, 60, 94);
         ctx.fillStyle = ['#3a2050', '#203a50', '#50301e', '#1e4030'][i]; ctx.fillRect(x, y, 56, 90);
         ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, 56, 30);
-        portrait(i, false, x + 28, y + 88, 1, false, G.sel.includes(i));
+        portrait(i, false, x + 28, y + 90, 0.78, false, liveSprites[i]);
         line(ch.name, y + 96, '#fff', 'center', x + 28);
         [0, 1].forEach((p) => {
           if (G.sel[p] !== i || (G.mode === 'arcade' && p === 1)) return;
@@ -215,16 +233,17 @@ function draw() {
       });
       const ch = CHARS[G.sel[0]];
       line(ch.title, 152, '#ffd23a');
-      line(ch.specials.map((s) => s.name).join(' - '), 166, '#9ad8ff');
-      line(`FURIE : ${ch.super.name}`, 178, FIRE);
-      line(G.mode === 'versus' ? 'J1 : Q/D + U    J2 : FLECHES + O' : 'GAUCHE / DROITE PUIS POING', 204, '#a8a8c0');
+      line(ch.specials.slice(0, 3).map((s) => s.name).join(' - '), 164, '#9ad8ff');
+      line(ch.specials.slice(3).map((s) => s.name).join(' - '), 175, '#9ad8ff');
+      line(`FURIES : ${ch.super.name} - ${ch.super2.name}`, 188, FIRE);
+      line(G.mode === 'versus' ? 'J1 : Q/D + U    J2 : FLECHES + O' : 'GAUCHE / DROITE PUIS POING', 208, '#a8a8c0');
       break;
     }
     case 'vs': {
       backdrop(G.mode === 'arcade' ? G.arcade % 3 : 0, 0.75);
       const k = Math.min(1, G.t / 14), same = G.sel[0] === G.sel[1];
-      portrait(G.sel[0], false, -60 + 140 * k, 176, 2, false);
-      portrait(G.sel[1], same, VIEW_W + 60 - 140 * k, 176, 2, true);
+      portrait(G.sel[0], false, -70 + 140 * k, 182, 1.7, false);
+      portrait(G.sel[1], same, VIEW_W + 70 - 140 * k, 182, 1.7, true);
       text(ctx, CHARS[G.sel[0]].name, 16, 184, { scale: 2, color: '#fff', outline: DARK });
       text(ctx, CHARS[G.sel[1]].name, VIEW_W - 16, 184, { scale: 2, color: '#fff', outline: DARK, align: 'right' });
       if (G.t > 14) title('VS', 80, G.t < 20 ? 7 : 6);
@@ -235,14 +254,14 @@ function draw() {
       G.match.draw(ctx);
       if (G.paused) {
         ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-        title('PAUSE', 60);
-        menuList(['REPRENDRE', 'QUITTER'], 110, G.cursor);
+        if (G.list) moveList();
+        else { title('PAUSE', 50); menuList(['REPRENDRE', 'LISTE DES COUPS', 'QUITTER'], 104, G.cursor); }
       }
       break;
     case 'rematch':
       backdrop(0);
       title(`JOUEUR ${G.result + 1} GAGNE`, 40, 2);
-      portrait(G.sel[G.result], G.result === 1 && G.sel[0] === G.sel[1], 60, 190, 1, false, true);
+      portrait(G.sel[G.result], G.result === 1 && G.sel[0] === G.sel[1], 54, 196, 1, false, animSprite);
       menuList(['REVANCHE', 'CHANGER DE COMBATTANT', 'MENU PRINCIPAL'], 100, G.cursor);
       break;
     case 'continue':
@@ -254,7 +273,7 @@ function draw() {
     case 'ending':
       backdrop(0, 0.5);
       title('FELICITATIONS !', 24, 2, ICE);
-      portrait(G.sel[0], false, C, 168, 2, false, true);
+      portrait(G.sel[0], false, C, 172, 1.6, false, animSprite);
       text(ctx, CHARS[G.sel[0]].name, C, 176, { scale: 3, color: FIRE, outline: DARK, align: 'center' });
       line('CHAMPION DU TOURNOI DES OMBRES', 206, '#ffd23a');
       break;
@@ -275,6 +294,6 @@ requestAnimationFrame(frame);
 // Accès console / tests automatisés
 window.__poses = POSES;
 window.__fight = {
-  G, CHARS, update, draw,
+  G, CHARS, update, draw, input,
   demo(a = 0, b = 1, level = 2) { G.mode = 'demo'; G.demo = true; G.level = level; G.sel = [a, b]; G.cpu0 = new CPU(level); startMatch(); },
 };

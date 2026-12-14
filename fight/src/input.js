@@ -1,32 +1,72 @@
 /** Clavier (positions physiques), manettes et commandes tactiles pour deux joueurs. */
 const MAP = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'] },
-  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'] },
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], sp: ['Space', 'KeyH'] },
+  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'], sp: ['Numpad0', 'ShiftRight', 'Slash'] },
 ];
-const NAMES = ['left', 'right', 'up', 'down', 'a', 'b', 'c', 'd'];
+const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury'];
+const SX = [1, 1, 0, -1, -1, -1, 0, 1], SY = [0, 1, 1, 1, 0, -1, -1, -1];
+
+/**
+ * Convertit un vecteur de manche en l'une des 8 directions.
+ * Zone morte à hystérésis et secteurs « collants » : la direction ne papillonne pas
+ * quand le pouce se trouve à la limite entre deux secteurs.
+ */
+export function eightWay(dx, dy, dead, st) {
+  const m = Math.hypot(dx, dy);
+  if (m < (st.on ? dead * 0.72 : dead)) { st.on = false; st.x = st.y = 0; return st; }
+  const ang = Math.atan2(dy, dx);
+  let i = (Math.round(ang / (Math.PI / 4)) + 8) % 8;
+  if (st.on) {
+    let diff = ang - st.i * (Math.PI / 4);
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    if (Math.abs(diff) < Math.PI / 8 + 0.16) i = st.i;   // marge de 9° avant de changer de secteur
+  }
+  st.on = true; st.i = i; st.x = SX[i]; st.y = SY[i];
+  return st;
+}
 
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = {}; this.prev = [{}, {}]; this.taps = new Set();
+    this.keys = new Map();            // code -> instant de l'appui (pour départager gauche/droite)
+    this.touch = {}; this.prev = [{}, {}]; this.taps = new Set(); this.clock = 0;
+    this.stick = { on: false, x: 0, y: 0 }; this.padSt = [{ on: false }, { on: false }];
     addEventListener('keydown', (e) => {
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
-      if (!e.repeat) this.taps.add(e.code);
-      this.keys.add(e.code);
+      if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Slash') e.preventDefault();
+      if (!e.repeat) { this.taps.add(e.code); this.keys.set(e.code, ++this.clock); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    // Croix tactile : direction selon la position du doigt
-    const pad = document.getElementById('pad');
-    if (pad) {
-      const set = (e) => {
-        e.preventDefault();
-        const r = pad.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, dz = r.width * 0.13;
-        this.touch.left = dx < -dz; this.touch.right = dx > dz; this.touch.up = dy < -dz * 1.5; this.touch.down = dy > dz;
+    this.initTouch();
+  }
+
+  // Manche tactile flottant : il se centre là où le pouce se pose
+  initTouch() {
+    const zone = document.getElementById('stickzone'), base = document.getElementById('stick'), knob = document.getElementById('knob');
+    if (zone) {
+      const R = 44;
+      let id = null, ox = 0, oy = 0;
+      const place = (x, y) => { base.style.left = `${x}px`; base.style.top = `${y}px`; };
+      const move = (e) => {
+        let dx = e.clientX - ox, dy = e.clientY - oy;
+        const m = Math.hypot(dx, dy);
+        if (m > R * 1.5) { ox += dx * (1 - (R * 1.5) / m); oy += dy * (1 - (R * 1.5) / m); place(ox, oy); dx = e.clientX - ox; dy = e.clientY - oy; } // la base suit un pouce qui s'éloigne
+        const k = Math.min(1, R / (Math.hypot(dx, dy) || 1));
+        knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+        eightWay(dx, dy, R * 0.3, this.stick);
       };
-      const clear = () => { this.touch.left = this.touch.right = this.touch.up = this.touch.down = false; };
-      pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); set(e); });
-      pad.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') set(e); });
-      for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, clear);
+      const end = (e) => {
+        if (e.pointerId !== id) return;
+        id = null; this.stick.on = false; this.stick.x = this.stick.y = 0;
+        knob.style.transform = ''; base.classList.remove('on');
+      };
+      zone.addEventListener('pointerdown', (e) => {
+        if (id !== null) return;
+        e.preventDefault(); id = e.pointerId; zone.setPointerCapture(id);
+        ox = e.clientX; oy = e.clientY; place(ox, oy); base.classList.add('on'); move(e);
+      });
+      zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) { e.preventDefault(); move(e); } });
+      zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     }
     for (const el of document.querySelectorAll('[data-k]')) {
       const k = el.dataset.k;
@@ -35,16 +75,30 @@ export class Input {
     }
   }
 
+  held(codes) { let t = 0; for (const c of codes || []) { const v = this.keys.get(c) || (this.taps.has(c) ? this.clock : 0); if (v > t) t = v; } return t; }
+
   /** État des commandes du joueur i. solo : le joueur 1 peut aussi utiliser les flèches. */
   player(i, solo = false) {
     const o = {}, maps = solo ? [MAP[0], { left: MAP[1].left, right: MAP[1].right, up: MAP[1].up, down: MAP[1].down }] : [MAP[i]];
-    for (const n of NAMES) o[n] = maps.some((m) => m[n] && m[n].some((c) => this.keys.has(c) || this.taps.has(c))) || (i === 0 && !!this.touch[n]);
+    const t = {};
+    for (const n of [...DIRS, ...BTNS]) t[n] = Math.max(...maps.map((m) => this.held(m[n])));
+    // Directions opposées enfoncées ensemble : la dernière pressée l'emporte
+    o.left = t.left > 0 && t.left > t.right; o.right = t.right > 0 && t.right > t.left;
+    o.up = t.up > 0 && t.up > t.down; o.down = t.down > 0 && t.down > t.up;
+    for (const n of BTNS) o[n] = t[n] > 0;
+    if (i === 0) {
+      const s = this.stick;
+      if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }
+      for (const n of BTNS) o[n] ||= !!this.touch[n];
+    }
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((p) => p && p.connected) : [];
     const pad = pads[i];
     if (pad) {
-      const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, b = (n) => !!(pad.buttons[n] && pad.buttons[n].pressed);
-      o.left ||= ax < -0.5 || b(14); o.right ||= ax > 0.5 || b(15); o.up ||= ay < -0.6 || b(12); o.down ||= ay > 0.5 || b(13);
-      o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.start = b(9);
+      const b = (n) => !!(pad.buttons[n] && pad.buttons[n].pressed);
+      const dx = (b(15) ? 1 : 0) - (b(14) ? 1 : 0), dy = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
+      const s = dx || dy ? { on: true, x: dx, y: dy } : eightWay(pad.axes[0] || 0, pad.axes[1] || 0, 0.42, this.padSt[i]);
+      if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }
+      o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.sp ||= b(5) || b(7); o.fury ||= b(4) || b(6); o.start = b(9);
     }
     return o;
   }
@@ -52,8 +106,8 @@ export class Input {
   /** Appuis « frais » pour les menus : { up, down, left, right, ok, back } par joueur. */
   menu(i, solo = false) {
     const cur = this.player(i, solo), prev = this.prev[i], e = {};
-    for (const n of ['up', 'down', 'left', 'right']) e[n] = cur[n] && !prev[n];
-    e.ok = ['a', 'b', 'c', 'd', 'start'].some((n) => cur[n] && !prev[n]) || (i === 0 && (this.taps.has('Enter') || this.taps.has('Space')));
+    for (const n of DIRS) e[n] = cur[n] && !prev[n];
+    e.ok = ['a', 'b', 'c', 'd', 'sp', 'start'].some((n) => cur[n] && !prev[n]) || (i === 0 && this.taps.has('Enter'));
     e.back = i === 0 && (this.taps.has('Escape') || this.taps.has('Backspace'));
     this.prev[i] = cur;
     return e;

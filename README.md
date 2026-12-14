@@ -74,17 +74,25 @@ En développement : `npm run dev`, puis ouvrir `http://localhost:5173/fight/`.
 - **Modes** : arcade (quatre combats, dont un contre son double), versus à deux joueurs, trois niveaux de difficulté.
 - **Combattants** : Kaz (équilibré), Livia (rapide), Borg (lourd, encaisse les coups en chargeant), Sora (combat à distance).
 - **Système** : coups faibles et forts debout, accroupi et en saut, garde haute et basse, projections, course et
-  esquive arrière, enchaînements avec annulation en coup spécial, trois coups spéciaux et une « furie » par personnage.
+  esquive arrière, enchaînements avec annulation en coup spécial, six coups spéciaux et deux « furies » par personnage
+  (projectiles au sol et en saut, coups ascendants, charges, plongeon, saisie, téléportation, piège).
+- **Animation** : poses interpolées à 60 images par seconde avec fondu entre les mouvements, cycle de marche lié à la
+  distance parcourue, saltos, traînées des coups, images rémanentes, cheveux, bandeaux et ceintures animés.
 
 | Action | Joueur 1 | Joueur 2 |
 | --- | --- | --- |
 | Se déplacer, sauter, s'accroupir | `Z` `Q` `S` `D` (ou flèches en solo) | flèches |
 | Poing faible / fort | `U` / `I` | `O` / `P` (ou pavé `4` / `5`) |
 | Pied faible / fort | `J` / `K` | `L` / `M` (ou pavé `1` / `2`) |
+| Spécial | `Espace` | `Maj droite` (ou pavé `0`) |
 
 - Garde : reculer (accroupi pour les coups bas). Course : avant deux fois. Projection : direction + poing fort, au contact.
-- Coups spéciaux : bas, bas-avant, avant + poing ou pied ; bas, bas-arrière, arrière + pied ; avant, bas, bas-avant + poing.
-- Furie (jauge pleine) : bas, avant, bas, avant + poing.
+- **Coups spéciaux simplifiés** : bouton Spécial seul, ou avec une direction (`→`, `←`, `↓`, `↑`), ou en saut — un coup différent à chaque fois.
+- **Furies** (jauge pleine) : Spécial + poing fort, ou Spécial + pied fort. Sur écran tactile, un bouton « Furie » apparaît.
+- Les manipulations classiques restent disponibles (`↓↘→`, `↓↙←`, `→↓↘` + poing ou pied) et donnent accès aux versions faibles des coups.
+- Le nom du coup s'affiche à l'écran quand il sort ; la liste complète est dans le menu de pause.
+- Directions : sur écran tactile, un manche flottant à 8 directions se centre sous le pouce ; à la manette, croix ou stick.
+  Au clavier, si gauche et droite sont enfoncées ensemble, la dernière pressée l'emporte.
 - `P` ou `Entrée` : pause · `M` : son · `V` : filtre d'écran. Manettes et commandes tactiles prises en charge.
 
 Le code est dans `fight/src/` : `sprite.js` (squelette et rendu des personnages en pixel art), `fighter.js` (états et coups),
