@@ -37,8 +37,8 @@ export class Match {
   burst(x, y, col, big = 0) { this.fx.push({ type: 'spark', x, y, t: 0, max: big ? 16 : 10, big, col }); }
 
   spawn(o, m, strong) {
-    const s = o.ch.scale;
-    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : 50 * s, vx: o.facing * m.speed[strong], vy: m.air ? -m.fall : 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
+    const s = o.ch.scale * 1.15;
+    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : (m.arc ? 70 : 50) * s, vx: o.facing * m.speed[strong], vy: m.arc || (m.air ? -m.fall : 0), g: m.grav || 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
     o.proj = p; this.proj.push(p);
     this.sfx('fireball');
   }
@@ -102,7 +102,7 @@ export class Match {
     a.update(in1, b, this); b.update(in2, a, this);
 
     // Les combattants ne se traversent pas
-    const wa = 10 * a.ch.scale * a.ch.bulk, wb = 10 * b.ch.scale * b.ch.bulk;
+    const wa = 11.5 * a.ch.scale * a.ch.build.bulk, wb = 11.5 * b.ch.scale * b.ch.build.bulk;
     const dx = b.x - a.x, min = wa + wb;
     if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
       const push = (min - Math.abs(dx)) / 2, sgn = dx === 0 ? 1 : Math.sign(dx);
@@ -116,7 +116,7 @@ export class Match {
     // Projections
     for (const [att, def] of [[a, b], [b, a]]) {
       const m = att.move;
-      if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable && Math.abs(def.x - att.x) < m.range * att.ch.scale + 10) {
+      if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable && Math.abs(def.x - att.x) < m.range * att.ch.scale * 1.15 + 10) {
         def.facing = -att.facing; att.grabbed = true;
         this.hit(att, def, { ...m, kd: 1, lvl: 'throw' }, def.x, 50, false);
       }
@@ -140,8 +140,8 @@ export class Match {
     // Projectiles
     for (const p of this.proj) {
       p.t++; p.life--; if (p.cool > 0) p.cool--;
-      p.x += p.vx * (p.cool > 0 ? 0.25 : 1); p.y += p.vy;
-      if (p.vy && p.y < 8) { p.dead = true; this.dust(p.x, 0); }
+      p.x += p.vx * (p.cool > 0 ? 0.25 : 1); p.y += p.vy; p.vy -= p.g;
+      if (p.vy < 0 && (p.m.air || p.m.arc) && p.y < 8) { p.dead = true; this.dust(p.x, 0); }
       const r = 8 * p.m.size, box = [p.x - r, p.y - r, p.x + r, p.y + r];
       const def = this.f[1 - p.o.idx], hu = def.hurtbox();
       if (hu && p.cool <= 0 && def.invul <= 0 && overlap(box, hu) && !(def.state === 'airhit' && def.juggle >= 3 && p.hits > 1)) {
@@ -241,6 +241,43 @@ export class Match {
         ctx.fillStyle = i % 2 ? c1 : c2; ctx.fillRect(Math.round(x - d * i * 6) - 2, FLOOR - h, 5, h);
         ctx.fillStyle = c0; ctx.fillRect(Math.round(x - d * i * 6) - 1, FLOOR - h, 2, 3);
       }
+      return;
+    }
+    const kind = p.m.kind, R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
+    if (kind === 'ball') { // ballon de basket qui tourne
+      const r = Math.round(6 * s), a = p.t * 0.35;
+      disc(ctx, x, y, r + 1, '#3a1a08'); disc(ctx, x, y, r, '#e8701a'); disc(ctx, x - 1, y - 2, Math.round(r * 0.55), '#ff9a3a');
+      for (let k = -r; k <= r; k++) { const q = Math.sqrt(r * r - k * k); R(x + Math.cos(a) * k, y + Math.sin(a) * k, 1, 1, '#3a1a08'); R(x + k, y + Math.round(Math.sin(a) * q * 0.5), 1, 1, '#3a1a08'); }
+      return;
+    }
+    if (kind === 'disc') { // vinyle
+      const r = Math.round(7 * s), sq = p.t & 2 ? 0.45 : 0.6;
+      for (let dy = -Math.round(r * sq); dy <= Math.round(r * sq); dy++) { const w = Math.round(Math.sqrt(1 - (dy / (r * sq)) ** 2) * r); R(x - w, y + dy, w * 2, 1, dy & 1 ? '#18181c' : '#2c2c34'); }
+      R(x - 2 * s, y - 1, Math.round(4 * s), 2, c1); R(x - 1, y, 1, 1, '#18181c'); R(x - r + 2, y - 2, 3, 1, '#ffffff');
+      for (let i = 1; i <= 3; i++) R(x - d * (r + i * 4), y + (i & 1 ? 1 : -2), 3, 1, c2);
+      return;
+    }
+    if (kind === 'kunai') { // lame
+      const n = Math.max(1, Math.round(s * 1.5));
+      for (let q = 0; q < n; q++) {
+        const yy = y + (q - (n - 1) / 2) * 7;
+        R(x - d * 6 - (d < 0 ? 0 : 0), yy, 12, 1, '#dfe6f2'); R(x + d * 3 - 2, yy - 1, 5, 3, '#aab4c6'); R(x + d * 6, yy, 2, 1, '#ffffff');
+        R(x - d * 8 - 1, yy - 1, 3, 3, '#b8202a'); for (let i = 1; i <= 3; i++) R(x - d * (10 + i * 5), yy, 3, 1, c2);
+      }
+      return;
+    }
+    if (kind === 'card') { // cartes ou billets qui virevoltent
+      const n = Math.max(2, Math.round(s * 2.5));
+      for (let q = 0; q < n; q++) {
+        const a = p.t * 0.4 + q * 2.1, xx = x - d * q * 5, yy = y + Math.sin(a) * (3 + s * 3), h = Math.max(1, Math.round(Math.abs(Math.cos(a)) * 5));
+        R(xx - 4, yy - h / 2 - 1, 9, h + 2, '#1a2a1a'); R(xx - 3, yy - h / 2, 7, h, s > 1.2 ? '#8ae08a' : '#f4f4f0'); R(xx - 1, yy - h / 2 + 1, 3, Math.max(1, h - 2), s > 1.2 ? '#2a8a3c' : '#b01e2e');
+      }
+      return;
+    }
+    if (kind === 'beam') { // rayon
+      const len = Math.round(34 * Math.max(1, s)), h = Math.round(5 * s), x0 = d > 0 ? x - len : x;
+      R(x0, y - h - 1, len, h * 2 + 2, c2); R(x0, y - h + 1, len, h * 2 - 2, c1); R(x0 + (d > 0 ? 6 : 0), y - Math.max(1, h - 3), len - 6, Math.max(2, h * 2 - 6), c0);
+      disc(ctx, x, y, h + 3 + (p.t & 2 ? 1 : 0), c1); disc(ctx, x, y, h, c0);
       return;
     }
     const fl = p.t & 2 ? 1 : 0;
