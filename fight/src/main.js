@@ -1,6 +1,7 @@
 import { Match, VIEW_W, VIEW_H } from './game.js';
-import { CHARS, classic, simple } from './data.js';
-import { Sprite, POSES, lerpPose } from './sprite.js';
+import { classic, simple } from './data.js';
+import { CHARS } from './chars.js';
+import { Sprite, POSES, RES } from './sprite.js';
 import { makeStages } from './stages.js';
 import { text, FIRE, ICE } from './font.js';
 import { Sound } from './audio.js';
@@ -29,7 +30,7 @@ addEventListener('keydown', () => audio.init(), { once: true });
 // Portraits : un rendu du sprite par personnage (et sa variante de couleur)
 const portraits = CHARS.map((ch) => [ch.mat, ch.mat2].map((mat) => {
   const sp = new Sprite();
-  sp.render({ scale: ch.scale, bulk: ch.bulk, style: ch.style, mat }, POSES.stance);
+  sp.render(ch, mat, ch.poses.stance || POSES.stance);
   return sp;
 }));
 const animSprite = new Sprite(), liveSprites = CHARS.map(() => new Sprite());
@@ -44,7 +45,7 @@ const go = (scene) => { G.scene = scene; G.t = 0; G.cursor = 0; };
 function startMatch() {
   const [a, b] = G.sel;
   const stage = stages[(G.mode === 'arcade' ? G.arcade : (Math.random() * 3) | 0) % stages.length];
-  G.cpu = G.mode === 'versus' ? null : new CPU(G.mode === 'arcade' ? Math.min(2, G.level + (G.arcade >= 3 ? 1 : 0)) : G.level);
+  G.cpu = G.mode === 'versus' ? null : new CPU(G.mode === 'arcade' ? Math.min(2, G.level + (G.arcade >= 4 ? 1 : 0)) : G.level);
   G.match = new Match({ chars: [CHARS[a], CHARS[b]], stage, audio, onEnd: (w) => { G.result = w; G.endT = 0; } });
   G.result = null; G.paused = false;
   audio.music(true);
@@ -53,7 +54,7 @@ function startMatch() {
 
 function startArcade() {
   const me = G.sel[0];
-  G.order = [...CHARS.keys()].filter((i) => i !== me);
+  G.order = [...CHARS.keys()].filter((i) => i !== me).sort(() => Math.random() - 0.5).slice(0, 5);
   G.order.push(me); // dernier combat : son double
   G.arcade = 0; G.sel[1] = G.order[0];
   go('vs');
@@ -91,8 +92,11 @@ function update() {
       [m1, m2].forEach((m, i) => {
         if (G.mode === 'arcade' && i === 1) return;
         if (!G.ready[i]) {
-          if (m.left) { G.sel[i] = (G.sel[i] + CHARS.length - 1) % CHARS.length; audio.play('move'); }
-          if (m.right) { G.sel[i] = (G.sel[i] + 1) % CHARS.length; audio.play('move'); }
+          const c = G.sel[i];
+          if (m.left) G.sel[i] = (c & 4) | ((c + 3) & 3);
+          if (m.right) G.sel[i] = (c & 4) | ((c + 1) & 3);
+          if (m.up || m.down) G.sel[i] = c ^ 4;
+          if (G.sel[i] !== c) audio.play('move');
           if (m.ok && G.t > 10) { G.ready[i] = true; audio.play('ok'); }
         }
       });
@@ -160,12 +164,12 @@ function portrait(ci, alt, x, y, scale, flip, live) {
   const ch = CHARS[ci];
   let img = portraits[ci][alt ? 1 : 0].canvas, sp = portraits[ci][0];
   if (live) {
-    const b = Math.sin(G.t * 0.085), b2 = Math.sin(G.t * 0.085 - 0.9), P = POSES.stance;
-    const p = { ...P, t: 6 + 1.8 * b, af: [35 + 3 * b2, 125 - 5 * b2], ab: [-15 + 2.5 * b2, 95 - 4 * b2], lf: [22 + 3 * b, -8 - 3.5 * b], lb: [-10 - 2 * b, -30 - 3.5 * b] };
-    img = (live.render ? live : animSprite).render({ scale: ch.scale, bulk: ch.bulk, style: ch.style, mat: alt ? ch.mat2 : ch.mat }, p, {});
+    const b = Math.sin(G.t * 0.085), b2 = Math.sin(G.t * 0.085 - 0.9), P = ch.poses.stance || POSES.stance;
+    const p = { ...P, t: P.t + 1.8 * b, af: [P.af[0] + 3 * b2, P.af[1] - 5 * b2], ab: [P.ab[0] + 2.5 * b2, P.ab[1] - 4 * b2], lf: [P.lf[0] + 3 * b, P.lf[1] - 3.5 * b], lb: [P.lb[0] - 2 * b, P.lb[1] - 3.5 * b] };
+    img = (live.render ? live : animSprite).render(ch, alt ? ch.mat2 : ch.mat, p, { time: G.t });
   }
   ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -scale : scale, scale);
-  ctx.drawImage(img, -sp.ox, -sp.oy); ctx.restore();
+  ctx.drawImage(img, -sp.ox, -sp.oy, sp.w, sp.h); ctx.restore();
 }
 
 function moveList() {
@@ -184,6 +188,8 @@ function moveList() {
 }
 
 function draw() {
+  ctx.setTransform(RES, 0, 0, RES, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   switch (G.scene) {
     case 'title':
       backdrop(0, 0.45);
@@ -216,34 +222,36 @@ function draw() {
       break;
     case 'select': {
       backdrop(1, 0.7);
-      title('CHOISISSEZ VOTRE COMBATTANT', 10, 1.5 | 0);
+      title('CHOISISSEZ VOTRE COMBATTANT', 6, 1);
       CHARS.forEach((ch, i) => {
-        const x = 34 + i * 66, y = 34;
-        ctx.fillStyle = '#0a0a14'; ctx.fillRect(x - 2, y - 2, 60, 94);
-        ctx.fillStyle = ['#3a2050', '#203a50', '#50301e', '#1e4030'][i]; ctx.fillRect(x, y, 56, 90);
-        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, 56, 30);
-        portrait(i, false, x + 28, y + 90, 0.78, false, liveSprites[i]);
-        line(ch.name, y + 96, '#fff', 'center', x + 28);
+        const x = 34 + (i % 4) * 66, y = 22 + ((i / 4) | 0) * 68, bw = 56, bh = 58;
+        ctx.fillStyle = '#0a0a14'; ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
+        ctx.fillStyle = ['#3a2050', '#503a1e', '#203a50', '#402a50', '#1e2a40', '#50241e', '#2a3040', '#1e3a5a'][i]; ctx.fillRect(x, y, bw, bh);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, bw, 20);
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, bw, bh); ctx.clip();          // cadrage en buste
+        portrait(i, false, x + 22, y + 4 + 104 * ch.scale * (ch.build.leg > 1 ? 1.05 : 1), 1, false, G.sel.includes(i) ? liveSprites[i] : null);
+        ctx.restore();
+        text(ctx, ch.name, x + bw / 2, y + bh - 9, { color: '#fff', outline: '#0a0a14', align: 'center' });
         [0, 1].forEach((p) => {
           if (G.sel[p] !== i || (G.mode === 'arcade' && p === 1)) return;
           const col = p ? '#38a8ff' : '#ff3a30', blink = G.ready[p] || ((G.t >> 3) & 1);
-          if (blink) { ctx.fillStyle = col; ctx.fillRect(x - 3 - p, y - 3 - p, 62 + p * 2, 2); ctx.fillRect(x - 3 - p, y + 91 + p, 62 + p * 2, 2); ctx.fillRect(x - 3 - p, y - 3 - p, 2, 96 + p * 2); ctx.fillRect(x + 57 + p, y - 3 - p, 2, 96 + p * 2); }
-          text(ctx, p ? '2P' : '1P', x + (p ? 44 : 2), y + 2, { color: col, outline: '#0a0a14' });
+          if (blink) { ctx.fillStyle = col; ctx.fillRect(x - 3 - p, y - 3 - p, bw + 6 + p * 2, 2); ctx.fillRect(x - 3 - p, y + bh + 1 + p, bw + 6 + p * 2, 2); ctx.fillRect(x - 3 - p, y - 3 - p, 2, bh + 6 + p * 2); ctx.fillRect(x + bw + 1 + p, y - 3 - p, 2, bh + 6 + p * 2); }
+          text(ctx, p ? '2P' : '1P', x + (p ? 42 : 2), y + 2, { color: col, outline: '#0a0a14' });
         });
       });
       const ch = CHARS[G.sel[0]];
-      line(ch.title, 152, '#ffd23a');
-      line(ch.specials.slice(0, 3).map((s) => s.name).join(' - '), 164, '#9ad8ff');
-      line(ch.specials.slice(3).map((s) => s.name).join(' - '), 175, '#9ad8ff');
-      line(`FURIES : ${ch.super.name} - ${ch.super2.name}`, 188, FIRE);
-      line(G.mode === 'versus' ? 'J1 : Q/D + U    J2 : FLECHES + O' : 'GAUCHE / DROITE PUIS POING', 208, '#a8a8c0');
+      line(ch.title, 160, '#ffd23a');
+      line(ch.specials.slice(0, 3).map((s) => s.name).join(' - '), 172, '#9ad8ff');
+      line(ch.specials.slice(3).map((s) => s.name).join(' - '), 182, '#9ad8ff');
+      line(`FURIES : ${ch.super.name} - ${ch.super2.name}`, 194, FIRE);
+      line(G.mode === 'versus' ? 'J1 : ZQSD + U    J2 : FLECHES + O' : 'DIRECTIONS PUIS POING', 210, '#a8a8c0');
       break;
     }
     case 'vs': {
       backdrop(G.mode === 'arcade' ? G.arcade % 3 : 0, 0.75);
       const k = Math.min(1, G.t / 14), same = G.sel[0] === G.sel[1];
-      portrait(G.sel[0], false, -70 + 140 * k, 182, 1.7, false);
-      portrait(G.sel[1], same, VIEW_W + 70 - 140 * k, 182, 1.7, true);
+      portrait(G.sel[0], false, -70 + 140 * k, 184, 1.5, false);
+      portrait(G.sel[1], same, VIEW_W + 70 - 140 * k, 184, 1.5, true);
       text(ctx, CHARS[G.sel[0]].name, 16, 184, { scale: 2, color: '#fff', outline: DARK });
       text(ctx, CHARS[G.sel[1]].name, VIEW_W - 16, 184, { scale: 2, color: '#fff', outline: DARK, align: 'right' });
       if (G.t > 14) title('VS', 80, G.t < 20 ? 7 : 6);
@@ -273,7 +281,7 @@ function draw() {
     case 'ending':
       backdrop(0, 0.5);
       title('FELICITATIONS !', 24, 2, ICE);
-      portrait(G.sel[0], false, C, 172, 1.6, false, animSprite);
+      portrait(G.sel[0], false, C, 176, 1.5, false, animSprite);
       text(ctx, CHARS[G.sel[0]].name, C, 176, { scale: 3, color: FIRE, outline: DARK, align: 'center' });
       line('CHAMPION DU TOURNOI DES OMBRES', 206, '#ffd23a');
       break;
@@ -294,6 +302,6 @@ requestAnimationFrame(frame);
 // Accès console / tests automatisés
 window.__poses = POSES;
 window.__fight = {
-  G, CHARS, update, draw, input,
+  G, CHARS, update, draw, input, Sprite,
   demo(a = 0, b = 1, level = 2) { G.mode = 'demo'; G.demo = true; G.level = level; G.sel = [a, b]; G.cpu0 = new CPU(level); startMatch(); },
 };

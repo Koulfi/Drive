@@ -71,8 +71,12 @@ et sons sont générés par le code.
 
 En développement : `npm run dev`, puis ouvrir `http://localhost:5173/fight/`.
 
-- **Modes** : arcade (quatre combats, dont un contre son double), versus à deux joueurs, trois niveaux de difficulté.
-- **Combattants** : Kaz (équilibré), Livia (rapide), Borg (lourd, encaisse les coups en chargeant), Sora (combat à distance).
+- **Modes** : arcade (six combats, dont le dernier contre son double), versus à deux joueurs, trois niveaux de difficulté.
+- **Combattants** : huit personnages originaux — Akio (karatéka), Shen (moine), Jules (hipster), Deon (basketteur),
+  Kage (ninja), Aran (boxeur thaï), Victor (homme d'affaires) et Nova (super-héros). Chacun a sa garde, sa tenue,
+  son projectile ou ses coups propres (vinyle, ballon, kunai, cartes de visite, rayon…).
+- **Rendu des personnages** : sprites dessinés par le code à deux fois la résolution du décor, proportions réalistes
+  (environ 7 têtes), profils musculaires, visages, ombres portées, vêtements et accessoires animés (cape, écharpe, cravate).
 - **Système** : coups faibles et forts debout, accroupi et en saut, garde haute et basse, projections, course et
   esquive arrière, enchaînements avec annulation en coup spécial, six coups spéciaux et deux « furies » par personnage
   (projectiles au sol et en saut, coups ascendants, charges, plongeon, saisie, téléportation, piège).
@@ -96,5 +100,5 @@ En développement : `npm run dev`, puis ouvrir `http://localhost:5173/fight/`.
 - `P` ou `Entrée` : pause · `M` : son · `V` : filtre d'écran. Manettes et commandes tactiles prises en charge.
 
 Le code est dans `fight/src/` : `sprite.js` (squelette et rendu des personnages en pixel art), `fighter.js` (états et coups),
-`game.js` (manches, collisions, projectiles, affichage), `data.js` (personnages et coups), `ai.js`, `stages.js`,
+`game.js` (manches, collisions, projectiles, affichage), `chars.js` (les huit combattants), `data.js` (coups communs), `ai.js`, `stages.js`,
 `audio.js`, `input.js`, `font.js` et `main.js` (menus).
