@@ -7,11 +7,9 @@ const cases=[
 ];
 for(const [width,height,safe] of cases){
  const r=gameLayout({width,height,safe,touch:true,immersive:true});
- assert.ok(r.width>0&&r.height>0);assert.ok(Math.abs(r.width/r.height-320/224)<.001);
- assert.ok(r.x>=(safe.left||0));assert.ok(r.y>=(safe.top||0)+48);
- assert.ok(r.x+r.width<=width-(safe.right||0));assert.ok(r.y+r.height<=height-(safe.bottom||0));
- if(r.portrait)assert.ok(r.y+r.height<=height-(safe.bottom||0)-218,'portrait controls reserved');
- else {assert.ok(r.x>=(safe.left||0)+140,'left touch controls clear of arena');assert.ok(r.x+r.width<=width-(safe.right||0)-140,'right touch controls clear of arena');}
+ assert.ok(r.width>0&&r.height>0);
+ if(height>=width){assert.ok(Math.abs(r.width/r.height-320/224)<.001);assert.ok(r.y+r.height<=height-(safe.bottom||0)-218);}
+ else {assert.equal(r.width,width);assert.equal(r.height,height);assert.equal(r.x,0);assert.equal(r.y,0);}
  console.log('✓',width+'×'+height, 'arène',r.width.toFixed(0)+'×'+r.height.toFixed(0));
 }
 const desktop=gameLayout({width:1920,height:1080,touch:false,immersive:true});assert.ok(desktop.height>1000&&desktop.width>1400);

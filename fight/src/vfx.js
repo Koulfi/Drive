@@ -15,7 +15,6 @@ export function drawProjectileLight(ctx,p,cam,floor) {
  ctx.lineCap='round';for(let i=0;i<3;i++){ctx.globalAlpha=.22-i*.05;ctx.strokeStyle=c[1];ctx.lineWidth=(6-i*1.5)*p.m.size;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-p.vx*8,y+Math.sin(p.t*.25+i)*7,x-p.vx*(14+i*4),y);ctx.stroke();}ctx.restore();
 }
 export function drawAura(ctx,f,cam,floor,t) {
- if(f.meter<100||f.hp<=0)return;const x=f.x-cam,y=floor-f.y;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.18+.07*Math.sin(t*.09);ctx.strokeStyle=f.ch.fx[1];ctx.lineWidth=.8;
- for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(x,y-2,20+i*3,3+i*.8,Math.sin(t*.01)*.1,0,Math.PI*2);ctx.stroke();}
+ if(f.meter<100||f.hp<=0||f.airborne)return;const x=f.x-cam,y=floor-f.y;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.18+.07*Math.sin(t*.09);ctx.strokeStyle=f.ch.fx[1];ctx.lineWidth=.8;
  for(let i=0;i<7;i++){const h=(t*.7+i*13)%82;ctx.globalAlpha=.45*(1-h/82);ctx.fillStyle=f.ch.fx[1];ctx.beginPath();ctx.arc(x+Math.sin(i*9+t*.025)*17,y-h,.7,0,Math.PI*2);ctx.fill();}ctx.restore();
 }

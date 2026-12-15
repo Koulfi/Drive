@@ -6,18 +6,18 @@ const audio={play(){}};
 let seed=12345;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 try {
  await loadArt();const report=artReport(),stages=makeStages();
- assert(CHARS.length===20&&NEW_FIGHTERS.length===12,'20 personnages dont les 12 nouveaux');
- assert(report.fighters.length===20&&report.fighters.every(s=>s.frames===16&&s.valid),'20 planches chargées, 320 poses non vides');
- assert(report.stages.length===15&&new Set(NEW_FIGHTERS.map(f=>f.stage)).size===12,'15 décors chargés, 12 nouveaux uniques');
- assert(NEW_FIGHTERS.every(f=>stages.some(s=>s.id===f.stage)),'Décor dédié pour chacun des 12 personnages');
- for(let i=0;i<20;i++){
-  const M=new Match({chars:[CHARS[i],CHARS[(i+7)%20]],stage:stages[i%15],audio,onEnd(){}}),cpu=[new CPU(2),new CPU(2)];
+ assert(CHARS.length===32&&NEW_FIGHTERS.length===24,'32 personnages dont 24 ajouts');
+ assert(report.fighters.length===32&&report.fighters.every(s=>s.frames===16&&s.valid),'32 planches chargées, 512 poses non vides');
+ assert(report.stages.length===27&&new Set(NEW_FIGHTERS.map(f=>f.stage)).size===24,'27 décors chargés, 24 dédiés uniques');
+ assert(NEW_FIGHTERS.every(f=>stages.some(s=>s.id===f.stage)),'Décor dédié pour chacun des 24 ajouts');
+ for(let i=0;i<32;i++){
+  const M=new Match({chars:[CHARS[i],CHARS[(i+7)%32]],stage:stages[i%27],audio,onEnd(){}}),cpu=[new CPU(2),new CPU(2)];
   for(let t=0;t<4000;t++){M.update(cpu[0].read(M.f[0],M.f[1],M),cpu[1].read(M.f[1],M.f[0],M));for(const f of M.f)if(!Number.isFinite(f.hp+f.x+f.y+f.meter))throw new Error('Simulation '+f.ch.id);}
   // Render each fighter in their own arena and exercise projectile/impact colors.
   M.f[0].meter=100;M.spawn(M.f[0],M.f[0].ch.specials.find(s=>s.type==='proj')||CHARS[0].specials.find(s=>s.type==='proj'),0);M.fx.push({type:'impact',x:200,y:50,t:3,max:24,big:true,col:M.f[0].ch.fx});
   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=448;const g=canvas.getContext('2d');g.scale(2,2);M.draw(g);if(i>=8)document.querySelector('#gallery').append(canvas);
  }
- assert(true,'80 000 pas : 20 combattants, effets et projectiles dessinés');
+ assert(true,'128 000 pas : 32 combattants, effets et projectiles dessinés');
  const makeTeam=()=>new TeamMatch({teams:[[CHARS[8],CHARS[9]],[CHARS[10],CHARS[11]]],stage:stages[3],audio,onEnd(w){this.result=w;}});
  const T=makeTeam();assert(!T.tag(0),'Relais refusé avant le combat');T.phase='fight';T.f[0].hp=63;T.f[0].meter=42;
  assert(T.tag(0)&&T.active[0]===1&&T.teams[0][0].hp===63,'Relais manuel et vie du premier équipier conservée');assert(!T.tag(0),'Délai de relais appliqué');

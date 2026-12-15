@@ -1,3 +1,4 @@
+import { diversify } from './techniques.js';
 import { NEW_FIGHTERS } from './content.js';
 // Les huit combattants : gabarit, couleurs, tenue (peinte segment par segment), garde et coups.
 import { makeMaterials, muscleShade, RES } from './sprite.js';
@@ -333,3 +334,5 @@ for (const [i, spec] of NEW_FIGHTERS.entries()) {
     super2:rise({name:n[7],motion:'super2',btn:'k',limb:'ff',invul:25,vy:[9,9],dmg:[6,6],every:5,last:{launch:[3,8]}})
   });
 }
+
+for(const ch of CHARS)diversify(ch);

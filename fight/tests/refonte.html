@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Vérification combats panoramiques</title><style>body{background:#10131f;color:#dce7e1;font:13px monospace;padding:20px}canvas{width:640px;max-width:100%;border:1px solid #444}pre{white-space:pre-wrap}</style><h1>Refonte des combats</h1><pre id="out">Chargement…</pre><canvas id="demo" width="1280" height="590"></canvas><script type="module">
+import {CHARS} from '../src/chars.js';import {Match,STAGE_W} from '../src/game.js';import {loadArt,artReport} from '../src/art.js';import {makeStages} from '../src/stages.js';import {CPU} from '../src/ai.js';import {drawSpell} from '../src/spells.js';import {Sprite,POSES} from '../src/sprite.js';
+const out=document.querySelector('#out'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');out.textContent='';let checks=0;
+const ok=(b,msg)=>{if(!b)throw Error(msg);checks++;out.textContent+='✓ '+msg+'\n';};const audio={play(){}};
+try{
+ await loadArt();const report=artReport(),stages=makeStages();ok(report.fighters.length===32&&report.fighters.every(x=>x.valid),'32 planches et 512 poses chargées');ok(report.stages.length===27,'27 arènes disponibles');ok(STAGE_W===1200,'Terrain de combat élargi à 1200 unités');
+ const signatures=new Set(CHARS.map(c=>c.specials.map(s=>s.signature).join(',')));ok(signatures.size===32,'32 ensembles de techniques différents');
+ let moves=0;
+ for(const ch of CHARS)for(const m of [...ch.specials,ch.super,ch.super2]){
+  const M=new Match({chars:[ch,CHARS[0]],stage:stages.find(s=>s.id===ch.homeStage)||stages[0],audio,onEnd(){},viewWidth:485});M.training=true;M.phase='fight';M.f[0].meter=100;M.f[0].x=540;M.f[1].x=610;
+  if(m.air){M.f[0].y=30;M.f[0].vy=3;}
+  M.f[0].start(m,1,M);
+  for(let t=0;t<220;t++){M.update({},{});for(const f of M.f)if(!Number.isFinite(f.hp+f.x+f.y+f.meter))throw Error(ch.id+' / '+m.name);if(t===16||t===45){g.setTransform(canvas.width/485,0,0,canvas.width/485,0,0);M.draw(g,.5);}}
+  moves++;
+ }
+ ok(moves===256,'256 techniques et furies simulées, effets dessinés sans erreur');
+ const Nora=CHARS.find(c=>c.id==='nora'),M=new Match({chars:[Nora,CHARS[0]],stage:stages[0],audio,onEnd(){}}),f=M.f[0],heal=Nora.specials.find(s=>s.heal);M.phase='fight';f.hp=40;f.meter=0;f.inp={cmd:{k:'a',sp:heal}};ok(!f.tryAttack(M.f[1],M),'Soin refusé sans énergie');f.meter=70;f.tryAttack(M.f[1],M);for(let t=0;t<heal.s+2;t++)M.update({},{});ok(f.hp>40&&f.meter<70,'Soin consomme de l’énergie et restaure la vie');
+ const a=new Match({chars:[CHARS[0],CHARS[1]],stage:stages[0],audio,onEnd(){},viewWidth:485});a.phase='fight';a.f[0].x=30;a.f[1].x=270;for(let i=0;i<100;i++)a.update({left:true},{left:true});ok(a.f.every(f=>f.x>=12&&f.x<=a.width-12),'Caméra panoramique et limites du terrain');
+ const effects=new Set(CHARS.flatMap(c=>c.specials.map(m=>m.effect)));for(const e of effects){drawSpell(g,{x:160,y:50,t:20,vx:3,o:{ch:CHARS[0],facing:1},m:{effect:e,size:1}},0,198);}ok(effects.size>=17,'Variété des effets de projectiles : '+effects.size);
+ const sp=new Sprite(),ch=CHARS[0];let start=performance.now();for(let i=0;i<120;i++)sp.render(ch,ch.mat,POSES.stance,{state:'walk',time:i,walkPhase:i/60,alpha:.5});const avg=(performance.now()-start)/120;ok(Number.isFinite(avg),'Animation interpolée : '+avg.toFixed(2)+' ms par personnage (ordinateur de test)');
+ out.textContent+='\nTOUS LES '+checks+' CONTROLES SONT PASSES';
+ const D=new Match({chars:[CHARS[0],CHARS[21]],stage:stages.find(s=>s.id==='jaipur'),audio,onEnd(){},viewWidth:485});D.training=true;D.phase='fight';const cpu=[new CPU(2),new CPU(2)];let last=performance.now(),acc=0;function frame(now){acc+=Math.min(70,now-last);last=now;while(acc>=1000/60){D.update(cpu[0].read(D.f[0],D.f[1],D),cpu[1].read(D.f[1],D.f[0],D));acc-=1000/60;}g.setTransform(canvas.width/485,0,0,canvas.width/485,0,0);D.draw(g,acc/(1000/60));requestAnimationFrame(frame);}requestAnimationFrame(frame);
+}catch(e){out.textContent+='\nECHEC : '+e.stack;console.error(e);}
+</script>

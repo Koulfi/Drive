@@ -43,7 +43,7 @@ const G = {
   scene: 'title', t: 0, mode: 'arcade', level: 1, cursor: 0, sel: [0, 1], ready: [false, false],
   match: null, cpu: null, paused: false, arcade: 0, order: [], result: null, count: 0, demo: false,
 };
-const mobile = createMobileUI({screen:document.getElementById('screen'),getScene:()=>G.scene,
+const mobile = createMobileUI({screen:document.getElementById('screen'),getScene:()=>G.scene,onLayout:box=>{canvas.width=Math.round(box.width*Math.min(devicePixelRatio||1,2));canvas.height=Math.round(box.height*Math.min(devicePixelRatio||1,2));if(G.match)G.match.viewW=224*box.width/box.height;},
   onReset:()=>input.reset(),onPause:(force=false)=>{if(force)autoPause();else input.taps.add(G.scene==='mini'&&!G.mini?.done?'Escape':'Enter');},
   onMenu:()=>{audio.music(false);G.result=null;go('mode');},
   onAction:()=>{if(G.scene==='mini')startMini();else if(G.mode==='training')input.taps.add('KeyR');else if(isTeam())input.taps.add('KeyT');}
@@ -103,11 +103,11 @@ document.getElementById('mini-exit').onclick = () => { audio.music(false);go('mo
 document.getElementById('reset').onclick = () => input.taps.add('KeyR');
 document.getElementById('guard').onclick = () => input.taps.add('KeyB');
 canvas.addEventListener('pointerdown', e => {
-  const r = canvas.getBoundingClientRect(), x = (e.clientX-r.left)/r.width*VIEW_W, y = (e.clientY-r.top)/r.height*VIEW_H;
+  const r=canvas.getBoundingClientRect(),logicalWidth=r.width/r.height*VIEW_H, x=(e.clientX-r.left)/r.height*VIEW_H-(logicalWidth-VIEW_W)/2,y=(e.clientY-r.top)/r.height*VIEW_H;
   if (G.scene === 'title') { audio.init(); go('mode'); }
   else if (G.scene === 'select') {
-    const col = Math.floor((x-10)/60), row = Math.floor((y-20)/39);
-    if (col >= 0 && col < 5 && row >= 0 && row < 4) { const i = G.ready[0] && isLocal() ? 1 : 0; if(!G.ready[i]) { G.sel[i] = row*5+col; confirmSelection(i); } }
+    const col = Math.floor((x-6)/39), row = Math.floor((y-20)/39);
+    if (col >= 0 && col < 8 && row >= 0 && row < 4) { const i = G.ready[0] && isLocal() ? 1 : 0; if(!G.ready[i]) { G.sel[i] = row*8+col; confirmSelection(i); } }
   } else if (G.scene === 'vs') startMatch();
 });
 function autoPause() { input.reset(); if ((G.scene === 'fight' || G.scene === 'mini') && G.result === null) { G.paused = true; audio.music(false); G.cursor = 0; } }
@@ -173,10 +173,10 @@ function update() {
         if (!isLocal() && i === 1) return;
         if (!G.ready[i]) {
           const c = G.sel[i];
-          if (m.left) G.sel[i] = Math.floor(c/5)*5+(c%5+4)%5;
-          if (m.right) G.sel[i] = Math.floor(c/5)*5+(c%5+1)%5;
-          if (m.up) G.sel[i]=(c+CHARS.length-5)%CHARS.length;
-          if (m.down) G.sel[i]=(c+5)%CHARS.length;
+          if (m.left) G.sel[i] = Math.floor(c/8)*8+(c%8+7)%8;
+          if (m.right) G.sel[i] = Math.floor(c/8)*8+(c%8+1)%8;
+          if (m.up) G.sel[i]=(c+CHARS.length-8)%CHARS.length;
+          if (m.down) G.sel[i]=(c+8)%CHARS.length;
           if (G.sel[i] !== c) audio.play('move');
           if (m.ok && G.t > 10) confirmSelection(i);
         }
@@ -283,8 +283,11 @@ function moveList() {
   line('SP : SPECIAL   P : POING   K : PIED   FURIES : JAUGE MAX', 212, '#a8a8c0');
 }
 
-function draw() {
-  ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
+function draw(alpha=1) {
+  const logicalWidth=canvas.width/canvas.height*VIEW_H,scale=canvas.height/VIEW_H;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(scale,0,0,scale,0,0);
+  if(G.scene!=='fight')ctx.translate((logicalWidth-VIEW_W)/2,0);
   ctx.imageSmoothingEnabled = true;
   switch (G.scene) {
     case 'title':
@@ -328,18 +331,18 @@ function draw() {
       backdrop(1,.78);
       line(isTeam()?'CHOISIS DEUX COMBATTANTS PAR EQUIPE':'CHOISIS TON COMBATTANT',6,'#ffe0a3');
       CHARS.forEach((ch,i)=>{
-        const x=10+i%5*60,y=20+Math.floor(i/5)*39,bw=55,bh=34;
+        const x=6+i%8*39,y=20+Math.floor(i/8)*39,bw=35,bh=34;
         ctx.fillStyle='#171d30';ctx.fillRect(x,y,bw,bh);
         ctx.save();ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip();
         const grad=ctx.createLinearGradient(x,y,x+bw,y+bh);grad.addColorStop(0,ch.fx[2]);grad.addColorStop(1,'#101522');ctx.fillStyle=grad;ctx.fillRect(x,y,bw,bh);
-        portrait(i,false,x+26,y+63*ch.scale,.66,false,G.sel.includes(i)?liveSprites[i]:null);ctx.restore();
+        portrait(i,false,x+17,y+48*ch.scale,.48,false,G.sel.includes(i)?liveSprites[i]:null);ctx.restore();
         text(ctx,ch.name,x+bw/2,y+bh-7,{align:'center',color:'#fff',outline:'#080b16'});
         [0,1].forEach(side=>{
           if(side===1&&!isLocal())return;
           const picked=isTeam()&&G.picks[side].includes(i),focused=G.sel[side]===i;
           if(!picked&&!focused)return;
           ctx.strokeStyle=side?'#77d7ff':'#ffb678';ctx.lineWidth=picked?1.5:.7;ctx.strokeRect(x-1-side,y-1-side,bw+2+side*2,bh+2+side*2);
-          text(ctx,picked?String(G.picks[side].indexOf(i)+1):side?'2P':'1P',x+2+side*41,y+2,{color:side?'#8adeff':'#ffcf94',outline:'#090912'});
+          text(ctx,picked?String(G.picks[side].indexOf(i)+1):side?'2P':'1P',x+2+side*22,y+2,{color:side?'#8adeff':'#ffcf94',outline:'#090912'});
         });
       });
       const ch=CHARS[G.sel[0]];line(ch.name+' / '+ch.title,180,'#ffe0a3');
@@ -360,11 +363,11 @@ function draw() {
       break;
     }
     case 'fight':
-      G.match.draw(ctx);
+      G.match.viewW=logicalWidth;G.match.draw(ctx,alpha);
       if (G.paused) {
-        ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fillRect(0,0,logicalWidth,VIEW_H);ctx.save();ctx.translate((logicalWidth-VIEW_W)/2,0);
         if (G.list) moveList();
-        else { title('PAUSE', 50); menuList(['REPRENDRE', 'LISTE DES COUPS', 'QUITTER'], 104, G.cursor); }
+        else { title('PAUSE', 50); menuList(['REPRENDRE', 'LISTE DES COUPS', 'QUITTER'], 104, G.cursor); }ctx.restore();
       }
       break;
     case 'rematch':
@@ -395,7 +398,7 @@ function frame(now) {
   acc += Math.min(100, now - last); last = now;
   let n = 0;
   while (acc >= 1000 / 60 && n++ < 4) { update(); acc -= 1000 / 60; }
-  draw();
+  draw(Math.min(1,acc/(1000/60)));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

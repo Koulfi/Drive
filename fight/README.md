@@ -4,9 +4,9 @@ Jeu de combat autonome, sans dépendance ni compilation. Ouvrir depuis un serveu
 
 ## Direction artistique
 
-Vingt combattants illustrés dans un style manga arcade, chacun avec une planche transparente de 16 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
+Trente-deux combattants illustrés dans un style manga arcade, chacun avec une planche transparente de 16 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
 
-Les trois décors peints sont accompagnés d'effets animés : pétales et brume au sanctuaire, pluie et ronds dans l'eau sur le toit, scintillements et poussières lumineuses sur le port. Le rendu du jeu passe à 1280 × 896, avec lissage des illustrations et filtre CRT facultatif.
+Les vingt-sept décors peints sont accompagnés d'effets animés : pétales et brume au sanctuaire, pluie et ronds dans l'eau sur le toit, scintillements et poussières lumineuses sur le port. Le rendu adapte sa résolution au viewport et à sa densité, avec lissage des illustrations et filtre CRT facultatif.
 
 Les fichiers de `assets/fighters/` et `assets/stages/` ont été créés avec l'outil intégré ImageGen. Les sources originales sont conservées dans le dossier des images générées de Codex. Les illustrations utilisent des personnages originaux décrits dans `src/chars.js`.
 
@@ -35,7 +35,7 @@ Remplacer le dossier `fight` du dépôt `Koulfi/Drive` par ce dossier complet, y
 
 ## Extension World Tour
 
-Le jeu comprend désormais **20 combattants, 15 arènes et 3 mini-jeux**. Les douze ajouts ont chacun un décor sélectionné automatiquement avec l'option « Décor du personnage » :
+Le jeu comprend désormais **32 combattants, 27 arènes et 3 mini-jeux**. Les douze ajouts ont chacun un décor sélectionné automatiquement avec l'option « Décor du personnage » :
 
 | Personnage | Rôle | Arène |
 |---|---|---|
@@ -64,7 +64,7 @@ Les 24 nouveaux assets ImageGen (douze planches et douze décors) et leurs promp
 
 - Sur écran tactile, sélectionner un mode ouvre une vue dédiée au jeu et tente d'activer le plein écran natif depuis le geste de l'utilisateur.
 - Si le navigateur refuse le plein écran natif, la vue immersive CSS conserve l'arène et les commandes à la taille du viewport disponible ; elle ne peut pas forcer la disparition des barres du navigateur.
-- En paysage, le joystick et les boutons se placent dans des zones latérales hors de l'arène. En portrait, une zone inférieure est réservée aux commandes. Le ratio de l'image est conservé.
+- En paysage immersif, le combat occupe toute la largeur et toute la hauteur ; les commandes transparentes se superposent à l'arène. En portrait, une zone inférieure est réservée aux commandes. Le ratio de l'image est conservé.
 - Les encoches, les marges système et les variations de hauteur du navigateur sont prises en compte avec `safe-area-inset-*`, `viewport-fit=cover` et `visualViewport`.
 - La barre supérieure donne accès aux modes, au plein écran, à la pause et à l'action contextuelle : replacer, relais ou rejouer. « Modes » sort de la vue immersive.
 - Une rotation remet les commandes à zéro et met un combat actif en pause. Les captures tactiles sont relâchées lors d'une annulation ou perte de focus.
@@ -73,4 +73,16 @@ Les 24 nouveaux assets ImageGen (douze planches et douze décors) et leurs promp
 
 Vérifications supplémentaires : `tests/expansion.html` pour le casting, les relais et les mini-jeux ; `node --experimental-default-type=module tests/mobile.mjs` pour onze formats téléphone/tablette et le plein écran de bureau. Vérifications visuelles réalisées avec viewport simulé 390 × 844 et 844 × 390 ; validation sur téléphone physique restant à effectuer.
 
-Les assets servis utilisent des copies WebP optimisées (environ 16.8 Mo au total, contre 79.2 Mo pour les sources PNG). Les PNG originaux sont conservés sans modification et servent de repli aux navigateurs ne décodant pas WebP.
+Les assets servis utilisent des copies WebP optimisées. Les PNG originaux sont conservés sans modification et servent de repli aux navigateurs ne décodant pas WebP.
+
+## Refonte des combats
+
+Douze combattants et douze panoramas supplémentaires : Nyx (punk), Scarlet (actrice), Diya (combattante de Jaipur), Amina (cheffe fictive inspirée du Sahel), Pixel (geek), Ada (nerd), Verse (chanteur hip-hop), Ruby (artiste burlesque adulte), Morgan (gothique), Nora (infirmière), Chiron (centaure) et Bront (cyclope). Leurs prompts figurent dans `REFONTE-ASSETS.json`.
+
+Chaque personnage dispose de six spéciaux directionnels et de deux furies, avec un ensemble de techniques distinct. Les effets comprennent flammes, pieds rotatifs, lames, foudre, projectiles guidés, boomerangs, mines, ondes sonores, boucliers et soins selon le personnage. Le terrain mesure 1 200 unités et la caméra défile dans les décors.
+
+Les 16 poses sont interpolées par déformation et fondu, avec interpolation de la position entre les pas de simulation. Les pauses d'impact ont été raccourcies. L'ombre reste au sol et s'estompe pendant le saut ; l'aura de pleine jauge ne dessine plus de cercle sous le personnage.
+
+Le manifeste permet une installation en plein écran paysage sur les navigateurs compatibles. Le bouton de plein écran tente également le verrouillage paysage. Les restrictions natives de chaque navigateur continuent de s'appliquer.
+
+`tests/refonte.html` valide les 256 techniques, les effets, les soins, les limites de caméra et le chargement des illustrations. `node --experimental-default-type=module tests/combat.mjs` vérifie les profils et les transitions de pose. Les planches sont chargées par lots de quatre et réduites en mémoire pour limiter le coût sur mobile.

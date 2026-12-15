@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Furie '98 — World Tour</title>
+<link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#080910">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -79,6 +80,14 @@ body.immersive.phone-portrait[data-mode=rhythm] [data-k=c]{right:calc(50% - 60px
 body.immersive.phone-portrait[data-mode=rhythm] [data-k=d]{right:calc(50% - 130px);bottom:calc(var(--safe-bottom) + 115px)}
 @media (max-height:340px) and (orientation:landscape){body.immersive [data-k=fury]{bottom:calc(var(--safe-bottom) + 181px);height:32px;min-height:32px}#mobile-toolbar button{min-height:34px;padding:6px 10px}}
 body.immersive:not(.phone-portrait) [data-k=ok]{display:none}
+
+body.immersive:not(.phone-portrait) #screen{box-shadow:none;background:#080b17}
+body.immersive:not(.phone-portrait) #mobile-toolbar{justify-content:space-between;opacity:.72}
+body.immersive:not(.phone-portrait) #mobile-toolbar:focus-within{opacity:1}
+body.immersive:not(.phone-portrait) #mobile-expand{position:fixed;left:calc(var(--safe-left) + 10px);top:calc(var(--safe-top) + 49px);padding:5px 8px;min-height:32px;font-size:10px}
+body.immersive:not(.phone-portrait) #mobile-action{position:fixed;right:calc(var(--safe-right) + 10px);top:calc(var(--safe-top) + 49px);padding:5px 8px;min-height:32px;font-size:10px}
+body.immersive:not(.phone-portrait) #mobile-pause{margin-left:auto}
+body.immersive:not(.phone-portrait) .btn{opacity:.68}body.immersive:not(.phone-portrait) .btn.on{opacity:1}
 </style>
 </head>
 <body class="">
@@ -89,7 +98,7 @@ body.immersive:not(.phone-portrait) [data-k=ok]{display:none}
 <div class="challenge-bar"><span>LES DÉFIS</span><button data-mode="targets">◎ Cibles express</button><button data-mode="dodge">☄ Pluie cosmique</button><button data-mode="rhythm">♫ Battle rythmique</button></div><div class="options-row"><label>Difficulté <select id="difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><label>Tactile <input id="touch-toggle" type="checkbox" aria-label="Commandes tactiles"></label><label>Effets <select id="fx-quality"><option value="full">Complets</option><option value="reduced">Réduits</option></select></label></div><div id="screen"><canvas id="view" width="640" height="448"></canvas><div id="crt"></div></div>
 <div id="now-playing" aria-live="polite"></div><div class="below"><span id="status"></span><span class="tag">ILLUSTRATED • 60 FPS</span></div>
 <div id="team-tools" hidden><button id="tag1">Relais J1 · T</button><button id="tag2">Relais J2 · Y</button><span>Deux combattants par équipe · vie conservée · relais toutes les 5 s</span></div><div id="mini-tools" hidden><button id="mini-pause">Pause / Reprendre</button><button id="mini-retry">Rejouer</button><button id="mini-exit">Quitter le défi</button></div><div id="training-tools" hidden><button id="reset">Réinitialiser · R</button><button id="guard">Garde : OFF</button></div>
-<details><summary>Guide des commandes <span>Clavier, manette & tactile</span></summary><div class="guide"><p><b>SE DÉPLACER</b><br>ZQSD / WASD ou flèches en solo<br>Reculer pour bloquer · avant ×2 pour courir</p><p><b>ATTAQUER</b><br>U / I : poings · J / K : pieds<br>Espace + direction : spécial<br>Espace + I ou K : furie (jauge pleine)</p><p><b>JOUEUR 2</b><br>Flèches · O / P : poings · L / M : pieds<br>Maj droite : spécial<br>Échap : pause · F2 : son · V : CRT<br>Relais : T (J1) / Y (J2) · R3 manette</p></div></details><footer>Vingt styles. Quinze arènes. Une seule couronne.<span>FURIE ’98 / ARCADE FIGHTING SYSTEM</span></footer></main>
+<details><summary>Guide des commandes <span>Clavier, manette & tactile</span></summary><div class="guide"><p><b>SE DÉPLACER</b><br>ZQSD / WASD ou flèches en solo<br>Reculer pour bloquer · avant ×2 pour courir</p><p><b>ATTAQUER</b><br>U / I : poings · J / K : pieds<br>Espace + direction : spécial<br>Espace + I ou K : furie (jauge pleine)</p><p><b>JOUEUR 2</b><br>Flèches · O / P : poings · L / M : pieds<br>Maj droite : spécial<br>Échap : pause · F2 : son · V : CRT<br>Relais : T (J1) / Y (J2) · R3 manette</p></div></details><footer>32 styles. 27 arènes. Une seule couronne.<span>FURIE ’98 / ARCADE FIGHTING SYSTEM</span></footer></main>
 <div id="touch">
   <div id="stickzone"></div>
   <div id="stick"><div id="knob"></div></div>

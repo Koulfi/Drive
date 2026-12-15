@@ -9,7 +9,7 @@ const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 export class MiniGame {
  constructor({kind,char,stage,audio,random=Math.random,persist=true}) {
   this.persist=persist;this.kind=kind;this.info={...MINI_MODES[kind]};this.random=random;
-  this.arena=new Match({chars:[char,char],stage,audio,onEnd(){}});this.arena.phase='fight';this.arena.f[1].hidden=true;
+  this.arena=new Match({chars:[char,char],stage,audio,viewWidth:320,width:480,onEnd(){}});this.arena.phase='fight';this.arena.f[1].hidden=true;
   this.arena.f[0].meter=100;this.t=0;this.score=0;this.lives=3;this.combo=0;this.bestCombo=0;this.misses=0;this.done=false;this.objects=[];this.prev={};this.judgement='';this.judgeT=0;
   try{this.best=persist?Number(localStorage.getItem('furie-best-'+kind))||0:0;}catch{this.best=0;}
   if(kind==='rhythm') { this.beatFrames=3600/(audio.score?.theme?.bpm||132); for(let i=0;i<60;i++)this.objects.push({lane:(i*7+Math.floor(i/4))%4,hitAt:5+Math.round((6+i)*this.beatFrames),done:false}); this.info.duration=this.objects.at(-1).hitAt+40; }

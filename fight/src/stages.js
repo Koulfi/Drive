@@ -157,38 +157,41 @@ function docks() {
 
 class IllustratedStage {
   constructor(id,name,fallback) { this.id=id;this.name=name;this.fallback=fallback; }
-  draw(ctx,cam,t) {
+  draw(ctx,cam,t,width=VIEW_W) {
     const image=stageArt.get(this.id);if(!image){this.fallback.draw(ctx,cam,t);return;}
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     // Overscan permits a subtle camera drift without exposing image edges.
-    const w=VIEW_W+36,x=-18-(cam-80)*.14;
-    ctx.drawImage(image,x,0,w,VIEW_H);
-    const shade=ctx.createLinearGradient(0,0,0,VIEW_H);shade.addColorStop(0,'rgba(4,5,16,.22)');shade.addColorStop(.4,'rgba(4,5,16,0)');shade.addColorStop(1,'rgba(4,5,16,.13)');ctx.fillStyle=shade;ctx.fillRect(0,0,VIEW_W,VIEW_H);
+    const margin=100,w=width+margin,progress=Math.max(0,Math.min(1,cam/Math.max(1,STAGE_W-width))),x=-progress*margin;
+    // Cover a panoramic viewport without changing the illustration's proportions.
+    const scale=Math.max(w/image.width,VIEW_H/image.height),dw=image.width*scale,dh=image.height*scale;
+    const py=FLOOR-dh*.88;
+    ctx.fillStyle='#111626';ctx.fillRect(0,0,width,VIEW_H);ctx.drawImage(image,x,py,dw,dh);
+    const shade=ctx.createLinearGradient(0,0,0,VIEW_H);shade.addColorStop(0,'rgba(4,5,16,.22)');shade.addColorStop(.4,'rgba(4,5,16,0)');shade.addColorStop(1,'rgba(4,5,16,.13)');ctx.fillStyle=shade;ctx.fillRect(0,0,width,VIEW_H);
     if(this.id==='temple') {
       for(let i=0;i<28;i++) {
         const x=(i*67+t*(.12+(i%3)*.07)-cam*.2)%350-15,y=(i*37+t*(.08+(i%4)*.025))%210;
         ctx.save();ctx.translate(x,y);ctx.rotate(t*.018+i);ctx.globalAlpha=.35+(i%3)*.15;ctx.fillStyle=i%2?'#ffc6d9':'#f3a5c1';ctx.beginPath();ctx.ellipse(0,0,1.2,.5,0,0,Math.PI*2);ctx.fill();ctx.restore();
       }
       ctx.fillStyle='rgba(193,189,238,.045)';for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(30+i*90+Math.sin(t*.003+i)*16,160+i%2*13,75,7,0,0,Math.PI*2);ctx.fill();}
-    } else if(this.id==='rooftop') {
+    } else if(['rooftop','riotstreet'].includes(this.id)) {
       ctx.strokeStyle='rgba(184,216,255,.25)';ctx.lineWidth=.35;ctx.beginPath();
       for(let i=0;i<75;i++){const x=(i*41-t*.55)%360,y=(i*37+t*2.7)%240;ctx.moveTo(x,y);ctx.lineTo(x-2,y+7);}ctx.stroke();
       for(let i=0;i<8;i++){const x=20+i*43,y=181+i%3*8,r=(t*.07+i*3)%9;ctx.strokeStyle=`rgba(180,214,255,${.17*(1-r/9)})`;ctx.beginPath();ctx.ellipse(x,y,r,r*.18,0,0,Math.PI*2);ctx.stroke();}
-      if(t%620<3){ctx.fillStyle='rgba(203,221,255,.13)';ctx.fillRect(0,0,VIEW_W,VIEW_H);}
+      if(t%620<3){ctx.fillStyle='rgba(203,221,255,.13)';ctx.fillRect(0,0,width,VIEW_H);}
     } else if(this.id==='docks'||this.id==='boardwalk'||this.id==='skatepark') {
       ctx.globalCompositeOperation='screen';ctx.strokeStyle='rgba(255,215,145,.26)';ctx.lineWidth=.5;
       for(let i=0;i<24;i++){const x=(i*29+Math.sin(t*.02+i)*3)%320,y=126+(i*7)%39;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+2+Math.sin(t*.03+i)*2,y);ctx.stroke();}
       ctx.globalCompositeOperation='source-over';
       for(let i=0;i<18;i++){ctx.globalAlpha=.18;ctx.fillStyle='#ffe2a0';const x=(i*31+t*.15)%330,y=(i*17-t*.04+224)%224;ctx.fillRect(x,y,.5,.5);}
     }
-    if(['orbital','laboratory','reactor','xenoworld'].includes(this.id)) {
+    if(['orbital','laboratory','reactor','xenoworld','arcade','observatory','forge'].includes(this.id)) {
       ctx.save();ctx.globalCompositeOperation='screen';
       const col=this.id==='reactor'?'#ba83ff':this.id==='xenoworld'?'#90ffc2':'#80dfff';
       for(let i=0;i<24;i++){const x=(i*47+t*.12)%340-10,y=(i*23-t*.09+250)%224;ctx.globalAlpha=.18+.2*Math.sin(t*.04+i)**2;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,.4+i%3*.25,0,Math.PI*2);ctx.fill();}
       if(this.id==='reactor'&&t%180<9){ctx.strokeStyle=col;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(20,35);for(let i=1;i<12;i++)ctx.lineTo(20+i*24,35+Math.sin(i*17+t)*10);ctx.stroke();}
       ctx.restore();
     }
-    if(['opera','circus','punkclub','streetdance','office'].includes(this.id)) {
+    if(['opera','circus','punkclub','streetdance','office','filmset','concert','cabaret','hospital'].includes(this.id)) {
       ctx.save();ctx.globalCompositeOperation='screen';
       for(let i=0;i<3;i++){const x=40+i*120,sway=Math.sin(t*.007+i)*25;const beam=ctx.createLinearGradient(x,15,x+sway,200);beam.addColorStop(0,'rgba(249,194,228,.12)');beam.addColorStop(1,'rgba(160,206,255,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(x,10);ctx.lineTo(x+sway-42,198);ctx.lineTo(x+sway+42,198);ctx.closePath();ctx.fill();}
       ctx.restore();

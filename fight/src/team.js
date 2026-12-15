@@ -46,7 +46,7 @@ export class TeamMatch extends Match {
   super.drawHud(ctx);
   if(!this.teams)return;
   for(let i=0;i<2;i++) {
-   const reserve=this.teams[i][1-this.active[i]],x=i?VIEW_W-104:14;
+   const reserve=this.teams[i][1-this.active[i]],x=i?this.viewW-104:14;
    ctx.fillStyle='rgba(6,9,22,.75)';ctx.fillRect(x-2,36,94,15);
    text(ctx,reserve.ch.name+(reserve.hp<=0?' K.O.':''),x,37,{color:reserve.hp>0?'#b9d8ef':'#8c6b7b'});
    ctx.fillStyle='#353448';ctx.fillRect(x,46,87,2);ctx.fillStyle=reserve.hp>0?'#72d7c8':'#633647';ctx.fillRect(x,46,87*Math.max(0,reserve.hp)/reserve.ch.hp,2);
