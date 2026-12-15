@@ -1,3 +1,4 @@
+import { NEW_FIGHTERS } from './content.js';
 // Les huit combattants : gabarit, couleurs, tenue (peinte segment par segment), garde et coups.
 import { makeMaterials, muscleShade, RES } from './sprite.js';
 import { proj, airProj, rise, rush, dive, grab, tele } from './data.js';
@@ -310,3 +311,25 @@ export const CHARS = [
     super2: rush({ name: 'JUSTICE', motion: 'super2', btn: 'k', limb: 'hf', pose: ['hpW', 'fly'], spin: 0, s: 10, vx: 5.2, dur: [30, 30], every: 7, dmg: 8, box: [0, 16, 46, 50], last: { kd: 1, launch: [4.5, 7.5] }, r: 26, armor: 1 }),
   }),
 ];
+
+// Each expansion fighter has a distinct movement profile and a named six-move kit.
+for (const [i, spec] of NEW_FIGHTERS.entries()) {
+  const base = CHARS[spec.base], n = spec.moves;
+  const fast = [1,6,7,8,9,11].includes(i), heavy = [0,4].includes(i);
+  const kind = i === 2 ? 'ball' : i === 10 ? 'card' : i === 8 || i === 9 ? 'disc' : i === 0 || i === 4 ? 'beam' : undefined;
+  CHARS.push({ ...base, id:spec.id,name:spec.name,title:spec.title,homeStage:spec.stage,
+    scale:heavy?1.06:i===7?.98:1, hp:heavy?112:fast?94:102,
+    walk:fast?1.95:heavy?1.35:1.65,jump:i===0?8.8:fast?8:7.3,power:heavy?1.08:fast?.94:1,
+    fx:spec.fx,poses:{...base.poses},
+    specials:[
+      rise({name:n[0],easy:'d',limb:fast?'ff':'hf',vy:i===0?[8.5,9.5]:[6.6,8],dmg:heavy?[13,16]:[10,13]}),
+      proj({name:n[1],easy:'n',kind,speed:fast?[3.4,4.6]:[2.2,3.8],size:heavy?1.3:1,dmg:heavy?10:8}),
+      rush({name:n[2],easy:'f',motion:'qcf',spin:[1,5,11].includes(i)?1:0,vx:fast?4.1:2.6,dur:[18,28],every:fast?7:12,dmg:fast?3:5}),
+      [0,4,7].includes(i)?tele({name:n[3],easy:'b'}):rush({name:n[3],easy:'b',motion:'qcb',spin:0,s:9,vx:1.6,dur:[7,7],every:30,dmg:12,limb:'hf',pose:['hpW','hp']}),
+      proj({name:n[4],easy:'u',motion:'qcb',btn:'k',ground:1,s:16,speed:[2.8,3.2],life:75,dmg:10}),
+      airProj({name:n[5],easy:'air',kind,dmg:7})
+    ],
+    super:proj({name:n[6],motion:'super',kind,s:10,r:38,speed:[4.6,4.6],dmg:5.5,hits:7,size:2.2,last:{kd:1,launch:[3.2,6.5]}}),
+    super2:rise({name:n[7],motion:'super2',btn:'k',limb:'ff',invul:25,vy:[9,9],dmg:[6,6],every:5,last:{launch:[3,8]}})
+  });
+}

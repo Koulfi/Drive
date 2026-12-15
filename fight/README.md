@@ -1,0 +1,76 @@
+# Furie ’98 — World Tour
+
+Jeu de combat autonome, sans dépendance ni compilation. Ouvrir depuis un serveur HTTP, par exemple `python3 -m http.server 8765` depuis le dossier parent, puis visiter `http://127.0.0.1:8765/fight/`.
+
+## Direction artistique
+
+Vingt combattants illustrés dans un style manga arcade, chacun avec une planche transparente de 16 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
+
+Les trois décors peints sont accompagnés d'effets animés : pétales et brume au sanctuaire, pluie et ronds dans l'eau sur le toit, scintillements et poussières lumineuses sur le port. Le rendu du jeu passe à 1280 × 896, avec lissage des illustrations et filtre CRT facultatif.
+
+Les fichiers de `assets/fighters/` et `assets/stages/` ont été créés avec l'outil intégré ImageGen. Les sources originales sont conservées dans le dossier des images générées de Codex. Les illustrations utilisent des personnages originaux décrits dans `src/chars.js`.
+
+## Musique
+
+Trois compositions synthétisées originales de 32 mesures : **Moonlit Resolve**, **Neon Breaker**, **Ember Horizon**. Chaque thème possède sa progression, son tempo et sa mélodie, avec basse à deux couches, percussion, nappes stéréo, accords rythmiques, écho et variations d'arrangement. La faible vie ajoute de l'intensité. Le volume musical est indépendant du bouton de coupure générale. Il s'agit de synthèse Web Audio, sans enregistrement de vrais instruments.
+
+## Commandes
+
+- J1 : positions physiques WASD (ZQSD sur AZERTY), U/I poings, J/K pieds, Espace spécial.
+- J2 : flèches, O/P poings, L/M sur AZERTY (L/; sur QWERTY) pieds, Maj droite spécial.
+- Solo : flèches aussi disponibles pour J1. Reculer bloque ; avant deux fois déclenche la course.
+- Espace + direction : spécial. Espace + coup fort : furie avec la jauge pleine.
+- Échap/Entrée : pause. F2 : son. V : filtre CRT.
+- Entraînement : R remet les positions et la vie ; B active la garde immobile du mannequin. Vie récupérée au repos, furie illimitée et chrono arrêté.
+
+Manettes et commandes tactiles sont conservées. Les modes et les portraits sont sélectionnables à la souris. La perte de focus met le combat en pause.
+
+## Vérification
+
+Visiter `fight/tests/` sur le serveur local : 4 000 pas de simulation pour chacun des huit combattants, contrôles du mode entraînement et rendu hors ligne des 32 mesures des trois morceaux, avec validation du signal et de sa crête. Les vérifications de syntaxe s'effectuent avec `node --experimental-default-type=module --check src/main.js` (et les autres modules).
+
+## Publication
+
+Remplacer le dossier `fight` du dépôt `Koulfi/Drive` par ce dossier complet, y compris `assets`, puis publier sur la branche utilisée par GitHub Pages. Le workflow GitHub Pages construit le jeu de course à la racine et copie ce dossier complet dans `dist/fight`, en conservant les modules ES natifs et les chemins dynamiques des images.
+
+## Extension World Tour
+
+Le jeu comprend désormais **20 combattants, 15 arènes et 3 mini-jeux**. Les douze ajouts ont chacun un décor sélectionné automatiquement avec l'option « Décor du personnage » :
+
+| Personnage | Rôle | Arène |
+|---|---|---|
+| Orion | Astronaute | Station orbitale |
+| Élise | Danseuse classique | Opéra des étoiles |
+| Ace | Joueuse de tennis | Court des championnes |
+| Iris | Scientifique | Laboratoire Prisme |
+| Volt | Savant fou | Manoir électrique |
+| Pip | Clown | Cirque de minuit |
+| Razor | Punk | Club des insoumis |
+| Zeta | Alien | Jardin exoplanétaire |
+| Kick | Skateur | Skatepark du canal |
+| Riley | Skateuse | Promenade Pacifique |
+| Maya | Employée de bureau | Open space minuit |
+| Lyra | Danseuse hip-hop | Battle sous le métro |
+
+Le **2v2 en relais** existe contre l'ordinateur et en duel local. Chaque camp choisit deux membres différents. T (J1), Y (J2), R3 sur manette ou le bouton tactile demandent un relais. Le combattant doit être libre et au sol. Le délai entre relais est de cinq secondes ; la vie et l'énergie de chacun sont conservées. Un équipier prend automatiquement la relève après un K.-O. La victoire exige d'éliminer les deux membres adverses. Il y a un combattant actif par équipe à la fois, pas quatre combattants simultanés.
+
+Les mini-jeux sont **Cibles express** (détruire les cibles au corps à corps ou par projectile), **Pluie cosmique** (éviter les orbes bas et hauts avec trois vies) et **Battle rythmique** (60 notes sur les quatre boutons de frappe, au tempo du thème musical). Les meilleurs scores sont sauvegardés localement dans le navigateur. Les tests utilisent une sauvegarde désactivée.
+
+Les effets incluent halos d'impact, ondes de choc, traînées lumineuses, aura de jauge pleine, effets de relais et éclairages d'ambiance. L'option « Effets réduits » désactive les effets de combat supplémentaires ; elle est activée initialement si le système demande une réduction des animations.
+
+Les 24 nouveaux assets ImageGen (douze planches et douze décors) et leurs prompts complets figurent dans `EXPANSION-ASSETS.json`.
+
+## Mobile et plein écran
+
+- Sur écran tactile, sélectionner un mode ouvre une vue dédiée au jeu et tente d'activer le plein écran natif depuis le geste de l'utilisateur.
+- Si le navigateur refuse le plein écran natif, la vue immersive CSS conserve l'arène et les commandes à la taille du viewport disponible ; elle ne peut pas forcer la disparition des barres du navigateur.
+- En paysage, le joystick et les boutons se placent dans des zones latérales hors de l'arène. En portrait, une zone inférieure est réservée aux commandes. Le ratio de l'image est conservé.
+- Les encoches, les marges système et les variations de hauteur du navigateur sont prises en compte avec `safe-area-inset-*`, `viewport-fit=cover` et `visualViewport`.
+- La barre supérieure donne accès aux modes, au plein écran, à la pause et à l'action contextuelle : replacer, relais ou rejouer. « Modes » sort de la vue immersive.
+- Une rotation remet les commandes à zéro et met un combat actif en pause. Les captures tactiles sont relâchées lors d'une annulation ou perte de focus.
+- La case « Tactile » permet de forcer les commandes sur un appareil hybride ou de les tester avec une souris. Le mode rythmique dispose d'une disposition dédiée en portrait.
+- Le rendu procédural historique alloue ses buffers uniquement en cas de repli, pour réduire l'utilisation mémoire avec les illustrations.
+
+Vérifications supplémentaires : `tests/expansion.html` pour le casting, les relais et les mini-jeux ; `node --experimental-default-type=module tests/mobile.mjs` pour onze formats téléphone/tablette et le plein écran de bureau. Vérifications visuelles réalisées avec viewport simulé 390 × 844 et 844 × 390 ; validation sur téléphone physique restant à effectuer.
+
+Les assets servis utilisent des copies WebP optimisées (environ 16.8 Mo au total, contre 79.2 Mo pour les sources PNG). Les PNG originaux sont conservés sans modification et servent de repli aux navigateurs ne décodant pas WebP.

@@ -1,6 +1,7 @@
+import { Score } from './music.js';
 /** Bruitages et musique synthétisés (Web Audio), dans l'esprit des puces sonores d'arcade. */
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.musicOn = false; }
+  constructor() { this.ctx = null; this.muted = false; this.musicOn = false; this.score = new Score(this); }
 
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -50,30 +51,11 @@ export class Sound {
     }
   }
 
-  /** Boucle musicale : basse, mélodie pentatonique et batterie, planifiées en avance. */
-  music(on) {
-    if (!this.ctx || on === this.musicOn) return;
-    this.musicOn = on;
-    clearInterval(this.timer);
-    if (!on) return;
-    const step = 60 / 148 / 2, c = this.ctx;
-    const bass = [45, 45, 57, 45, 45, 57, 45, 52, 41, 41, 53, 41, 41, 53, 41, 48, 43, 43, 55, 43, 43, 55, 43, 50, 40, 40, 52, 40, 43, 55, 47, 52];
-    const lead = [69, 0, 72, 74, 0, 76, 0, 74, 72, 0, 69, 0, 67, 69, 0, 0, 74, 0, 76, 79, 0, 81, 0, 79, 76, 0, 74, 76, 0, 72, 71, 0,
-      69, 0, 72, 74, 0, 76, 0, 79, 81, 0, 79, 0, 76, 74, 0, 0, 79, 0, 76, 74, 0, 72, 0, 71, 69, 0, 71, 72, 74, 76, 79, 83];
-    const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-    let i = 0, next = c.currentTime + 0.1;
-    this.timer = setInterval(() => {
-      while (next < c.currentTime + 0.25) {
-        const at = next - c.currentTime;
-        if (!this.muted) {
-          this.tone('triangle', hz(bass[i % 32]), hz(bass[i % 32]), step * 0.9, 0.26, at);
-          const l = lead[i % 64]; if (l) this.tone('square', hz(l), hz(l), step * 1.3, 0.055, at);
-          if (i % 4 === 0) this.tone('sine', 130, 40, 0.1, 0.4, at);
-          if (i % 8 === 4) this.noise('bandpass', 1800, 0.09, 0.2, at);
-          if (i % 2 === 1) this.noise('highpass', 7000, 0.03, 0.07, at);
-        }
-        i++; next += step;
-      }
-    }, 60);
+  /** Original themes selected by arena; the score owns its complete audio graph. */
+  music(on, stage = 0, offset = 0) {
+    if (!this.ctx) return;
+    if (on === this.musicOn && (!on || stage === this.track)) return;
+    this.musicOn = on; this.track = stage;
+    if (on) this.score.start(stage, offset); else this.score.stop();
   }
 }

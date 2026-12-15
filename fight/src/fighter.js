@@ -147,7 +147,7 @@ export class Fighter {
     if (this.tapT > 0) this.tapT--;
     if (rel !== 0 && this.lastRel !== rel && !inp.down && !inp.up) { if (this.tapT > 0 && this.tapDir === rel) dash = rel; this.tapT = 12; this.tapDir = rel; }
     this.lastRel = rel;
-    this.holdBack = rel < 0; this.holdDown = !!inp.down;
+    this.holdBack = rel < 0 || !!inp.guard; this.holdDown = !!inp.down;
 
     switch (this.state) {
       case 'idle': case 'walk': case 'crouch':
@@ -433,7 +433,7 @@ export class Fighter {
     const st = this.state, m = this.move;
     const cl = (v) => Math.max(-8, Math.min(8, v));
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
-    const img = this.sprite.render(this.ch, this.mat, this.shown, { flash: this.flash > 0, expr, time: this.time, step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
+    const img = this.sprite.render(this.ch, this.mat, this.shown, { state: st, move: m, frame: this.f, phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: this.time, step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
     this.lastX = this.x; this.lastY = this.y;
     const shake = st === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
     const sx = Math.round(this.x - camX) + shake, sy = Math.round(floorY - this.y), S = this.sprite;
@@ -454,7 +454,7 @@ export class Fighter {
     // Ombre au sol
     ctx.fillStyle = 'rgba(0,0,0,0.38)';
     const w = Math.round((19 - Math.min(9, this.y * 0.1)) * this.ch.scale * this.ch.build.bulk);
-    ctx.fillRect(sx - w, floorY - 1, w * 2, 3); ctx.fillRect(sx - w + 3, floorY - 2, w * 2 - 6, 5);
+    ctx.save(); const shadow=ctx.createRadialGradient(sx,floorY,0,sx,floorY,w); shadow.addColorStop(0,'rgba(3,5,14,.62)'); shadow.addColorStop(1,'rgba(3,5,14,0)'); ctx.fillStyle=shadow; ctx.translate(sx,floorY); ctx.scale(1,.2); ctx.beginPath(); ctx.arc(0,0,w*1.35,0,Math.PI*2); ctx.fill(); ctx.restore();
     // Écrasement à la réception, étirement en l'air
     const sy2 = 1 + this.sq + (this.airborne ? Math.min(0.05, Math.abs(this.vy) * 0.007) : 0);
     ctx.save(); ctx.translate(sx, sy); ctx.scale(scaleX / sy2, sy2); ctx.drawImage(img, -S.ox, -S.oy, S.w, S.h); ctx.restore();

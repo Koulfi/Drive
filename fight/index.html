@@ -2,13 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Furie '98 — Jeu de combat 2D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Furie '98 — World Tour</title>
+<meta name="theme-color" content="#080910">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   html, body { margin: 0; height: 100%; background: #05040a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
   body { display: flex; align-items: center; justify-content: center; }
   #screen { position: relative; box-shadow: 0 0 60px rgba(120, 60, 255, 0.25); }
-  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: auto; }
   /* Filtre « écran cathodique » : lignes de balayage et léger vignettage */
   #crt { position: absolute; inset: 0; pointer-events: none; display: none;
     background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px),
@@ -32,17 +35,68 @@
   body.fury [data-k=fury] { display: flex; animation: pulse 0.4s infinite alternate; }
   @keyframes pulse { to { filter: brightness(1.6); } }
   [data-k=ok] { left: 50%; bottom: 6px; margin-left: -30px; width: 60px; height: 28px; border-radius: 14px; font-size: 11px; background: rgba(255,255,255,0.13); }
+
+html,body { min-height:100%; height:auto; overflow:auto; touch-action:manipulation; }
+body { display:block; color:#ececf6; font:14px system-ui,sans-serif; background:radial-gradient(ellipse at 50% 35%,#251935 0,#0d0e16 52%,#080910 100%); }
+* { box-sizing:border-box; } button { cursor:pointer; font:inherit; color:inherit; border:1px solid #34313e; background:#191823; border-radius:6px; padding:10px 15px; } button:hover { border-color:#f5bc63; background:#302333; } button:focus-visible,summary:focus-visible { outline:2px solid #f5bc63; outline-offset:4px; }
+header { max-width:1100px; margin:auto; padding:22px 28px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #ffffff10; } .brand { color:white; text-decoration:none; font-size:26px; font-style:italic; font-weight:950; letter-spacing:-2px; } .brand>span,h1>span { color:#ffb75f; } .brand small { display:block; letter-spacing:2px; font:8px system-ui; margin-top:3px; } nav { display:flex; gap:8px; } nav button { font-size:11px; background:transparent; padding:8px 11px; }
+main { max-width:1000px; padding:28px 24px 12px; margin:auto; } .eyebrow { color:#b5a5bf; font:10px monospace; letter-spacing:2px; } .live { display:inline-block; width:6px; height:6px; background:#d1ff9d; border-radius:50%; margin-right:6px; box-shadow:0 0 12px #a5f563; } .heading { display:flex; align-items:baseline; justify-content:space-between; gap:16px; } h1 { font-size:32px; letter-spacing:-1px; margin:12px 0 20px; } .heading p { color:#9693a6; font-size:12px; }
+.modes { display:flex; gap:10px; margin-bottom:18px; } .modes button { flex:1; text-align:left; font-weight:700; padding:13px 15px; } .modes b { color:#ffb75f; margin-right:10px; font:11px monospace; } .modes small { display:block; font-size:10px; font-weight:400; color:#9b94ab; margin:5px 0 0 28px; }
+#screen { margin:auto; max-width:100%; border:1px solid #60506c; border-radius:5px; overflow:hidden; box-shadow:0 15px 70px #0009,0 0 55px #8143a51c; } canvas { cursor:pointer; } .below { max-width:100%; display:flex; justify-content:space-between; gap:12px; padding:12px 0; color:#a59aad; font:9px monospace; letter-spacing:.8px; } .tag { color:#b4d896; white-space:nowrap; } details { margin-top:8px; border-top:1px solid #ffffff14; padding:14px 0; } summary { cursor:pointer; font-size:12px; } summary span { color:#726c81; float:right; font-size:10px; } .guide { display:flex; gap:30px; color:#a7a1b5; font-size:12px; line-height:1.9; } .guide p { flex:1; } .guide b { color:#edc693; font:10px monospace; letter-spacing:1px; } footer { color:#656174; font-size:10px; padding:12px 0; } footer span { float:right; font:8px monospace; } #training-tools { text-align:center; margin:6px; } #training-tools button { font-size:11px; }
+#touch { touch-action:none; } #stickzone { top:55%; } .btn { touch-action:none; }
+@media(max-width:700px) { header { padding:14px 16px; } main { padding:18px 16px; } h1 { font-size:25px; margin:10px 0 14px; } .heading p,.tag,footer span { display:none; } .modes { gap:6px; } .modes button { padding:10px 8px; font-size:11px; } .modes b { margin-right:4px; } .modes small { display:none; } .guide { display:block; } nav button { font-size:10px; padding:7px; } body.touch { padding-bottom:170px; } body.touch #touch { position:relative; z-index:3; } .below { font-size:8px; } }
+@media(prefers-reduced-motion:reduce) { * { animation:none !important; } }
+.arena-settings {display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}.arena-settings label {font:9px monospace;letter-spacing:1px;color:#a89bb4;display:flex;align-items:center;gap:10px} select {font:11px system-ui;color:#e5dbe9;background:#191823;border:1px solid #494052;padding:7px;border-radius:4px} input[type=range] {width:86px;accent-color:#f5bc63} #now-playing {font:9px monospace;color:#c5a676;margin-top:12px;letter-spacing:1px;min-height:11px} #screen {width:100%} @media(max-width:450px){.arena-settings label {gap:5px;font-size:8px} select{font-size:10px;max-width:170px} input[type=range]{width:60px}}
+.modes{flex-wrap:wrap}.modes button{min-width:135px}.challenge-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.challenge-bar>span{color:#c1a8cf;font:9px monospace;letter-spacing:1px;margin-right:4px}.challenge-bar button{font-size:11px;padding:8px 12px;background:#1a1928}.options-row{display:flex;gap:16px;margin-bottom:14px}.options-row label{color:#a89bb4;font-size:10px;display:flex;gap:8px;align-items:center}#team-tools,#mini-tools{text-align:center;margin:10px 0}#team-tools button,#mini-tools button{font-size:11px}#team-tools span{display:block;color:#a49aac;font-size:10px;margin-top:8px}[data-k=tag]{left:165px;bottom:40px;width:62px;height:34px;border-radius:20px;background:#694589;display:none}body[data-mode=team] [data-k=tag],body[data-mode=teamlocal] [data-k=tag]{display:flex}@media(max-width:700px){.modes button{min-width:29%;font-size:10px}.challenge-bar{gap:5px}.challenge-bar button{font-size:10px;padding:7px}.challenge-bar>span{width:100%;margin-bottom:3px}}
+
+:root {--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--game-vh:100dvh;--game-vw:100vw}
+#mobile-toolbar {display:none} #rotate-hint[hidden] {display:none!important}
+body.touch:not(.immersive) #touch {display:none}body.touch:not(.immersive){padding-bottom:0}
+body.immersive {position:fixed;inset:0;width:var(--game-vw);height:var(--game-vh);min-height:0;overflow:hidden;padding:0!important;overscroll-behavior:none;touch-action:none;background:radial-gradient(ellipse at center,#1d1930,#060710 78%)}
+body.immersive header,body.immersive main>:not(#screen){display:none!important}body.immersive main{margin:0;padding:0;max-width:none}
+body.immersive #screen {position:fixed;margin:0;max-width:none;border:0;border-radius:0;box-shadow:0 0 42px #56497235;z-index:5;touch-action:none}
+body.immersive #mobile-toolbar {position:fixed;top:calc(var(--safe-top) + 2px);left:calc(var(--safe-left) + 6px);right:calc(var(--safe-right) + 6px);height:44px;z-index:30;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+#mobile-toolbar button {min-height:40px;padding:8px 12px;font-size:11px;background:#111323dd;border-color:#514963;pointer-events:auto;touch-action:manipulation;white-space:nowrap}#mobile-toolbar button[hidden] {display:none}
+body.immersive.touch #touch {display:block;position:fixed;inset:0;z-index:15;pointer-events:none}
+body.immersive #stickzone {pointer-events:auto;left:var(--safe-left);top:auto;bottom:calc(var(--safe-bottom) + 8px);height:178px;width:144px;touch-action:none}
+body.immersive #stick {left:calc(var(--safe-left) + 77px);top:calc(var(--game-vh) - var(--safe-bottom) - 86px);width:112px;height:112px;background:#19213788;border-color:#98bbde66;pointer-events:none}
+body.immersive #knob {background:#bbd4e5aa;border-color:#e2eeffbb}
+body.immersive .btn {pointer-events:auto;width:52px;height:52px;min-width:44px;min-height:44px;font-size:15px;box-shadow:inset 0 0 12px #fff1,0 3px 14px #0005;border-width:1.5px;font-weight:800;-webkit-tap-highlight-color:transparent;touch-action:none}
+body.immersive [data-k=a] {right:calc(var(--safe-right) + 76px);bottom:calc(var(--safe-bottom) + 75px);background:#a53c45cc}
+body.immersive [data-k=b] {right:calc(var(--safe-right) + 14px);bottom:calc(var(--safe-bottom) + 75px);background:#ae852ecc}
+body.immersive [data-k=c] {right:calc(var(--safe-right) + 76px);bottom:calc(var(--safe-bottom) + 13px);background:#27658dcc}
+body.immersive [data-k=d] {right:calc(var(--safe-right) + 14px);bottom:calc(var(--safe-bottom) + 13px);background:#37765acc}
+body.immersive [data-k=sp] {right:calc(var(--safe-right) + 14px);bottom:calc(var(--safe-bottom) + 137px);width:114px;height:44px;border-radius:15px;font-size:12px;background:#315a53dd}
+body.immersive [data-k=fury] {right:calc(var(--safe-right) + 14px);bottom:calc(var(--safe-bottom) + 190px);width:114px;height:36px;min-height:36px;font-size:12px;background:#a74b29dd}
+body.immersive [data-k=tag] {left:calc(var(--safe-left) + 20px);bottom:calc(var(--safe-bottom) + 185px);width:108px;height:40px;min-height:40px;border-radius:14px;font-size:11px}
+body.immersive [data-k=ok] {left:50%;bottom:calc(var(--safe-bottom) + 14px);width:74px;height:38px;min-height:38px;margin-left:-37px;font-size:10px;border-radius:12px;background:#302a49cc}
+#rotate-hint {position:fixed;top:calc(var(--safe-top) + 62px);left:0;right:0;text-align:center;z-index:20;font-size:10px;color:#a89bbd;pointer-events:none}
+body.immersive.phone-portrait #stickzone{height:184px;width:155px}body.immersive.phone-portrait #stick{left:calc(var(--safe-left) + 80px)}
+body.immersive[data-mode=rhythm] [data-k=sp],body.immersive[data-mode=rhythm] [data-k=fury],body.immersive[data-mode=rhythm] #stick,body.immersive[data-mode=rhythm] #stickzone{display:none!important}
+body.immersive.phone-portrait[data-mode=rhythm] [data-k=a]{left:calc(50% - 130px);right:auto;bottom:calc(var(--safe-bottom) + 115px)}
+body.immersive.phone-portrait[data-mode=rhythm] [data-k=b]{left:calc(50% - 60px);right:auto;bottom:calc(var(--safe-bottom) + 70px)}
+body.immersive.phone-portrait[data-mode=rhythm] [data-k=c]{right:calc(50% - 60px);bottom:calc(var(--safe-bottom) + 70px)}
+body.immersive.phone-portrait[data-mode=rhythm] [data-k=d]{right:calc(50% - 130px);bottom:calc(var(--safe-bottom) + 115px)}
+@media (max-height:340px) and (orientation:landscape){body.immersive [data-k=fury]{bottom:calc(var(--safe-bottom) + 181px);height:32px;min-height:32px}#mobile-toolbar button{min-height:34px;padding:6px 10px}}
+body.immersive:not(.phone-portrait) [data-k=ok]{display:none}
 </style>
 </head>
-<body class="crt">
-<div id="screen"><canvas id="view" width="640" height="448"></canvas><div id="crt"></div></div>
+<body class="">
+<div id="mobile-toolbar"><button id="mobile-menu" aria-label="Revenir aux modes">≡ Modes</button><button id="mobile-expand">Plein écran ↗</button><button id="mobile-action">Action</button><button id="mobile-pause">Pause / OK</button></div><div id="rotate-hint" hidden>↻ En paysage, l’arène est plus grande</div>
+<header><a class="brand" href="./">FURIE<span>’98</span><small>LE TOURNOI DES OMBRES</small></a><nav><button id="sound">Son : ON</button><button id="filter">Écran CRT</button><button id="fullscreen">Plein écran ↗</button></nav></header>
+<main><div class="eyebrow"><span class="live"></span> WORLD TOUR / ÉDITION EXPANSION</div><div class="heading"><h1>Entre dans l’arène<span>.</span></h1><p>Choisis ton style. Trouve l’ouverture. Déchaîne ta furie.</p></div>
+<div class="arena-settings"><label>ARÈNE <select id="arena"><option value="-1">Tour du monde</option><option value="0">Sanctuaire de la lune</option><option value="1">Néon · Minuit</option><option value="2">Port des braises</option></select></label><label>MUSIQUE <input id="music-volume" aria-label="Volume de la musique" type="range" min="0" max="100" value="70"></label></div><div class="modes"><button data-mode="arcade"><b>01</b> Arcade <small>Vise le titre</small></button><button data-mode="versus"><b>02</b> Duel local <small>Défie un ami</small></button><button data-mode="training"><b>03</b> Entraînement <small>Maîtrise tes combos</small></button><button data-mode="team"><b>04</b> 2v2 · CPU <small>Deux héros, une équipe</small></button><button data-mode="teamlocal"><b>05</b> 2v2 · Local <small>Relais entre amis</small></button></div>
+<div class="challenge-bar"><span>LES DÉFIS</span><button data-mode="targets">◎ Cibles express</button><button data-mode="dodge">☄ Pluie cosmique</button><button data-mode="rhythm">♫ Battle rythmique</button></div><div class="options-row"><label>Difficulté <select id="difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><label>Tactile <input id="touch-toggle" type="checkbox" aria-label="Commandes tactiles"></label><label>Effets <select id="fx-quality"><option value="full">Complets</option><option value="reduced">Réduits</option></select></label></div><div id="screen"><canvas id="view" width="640" height="448"></canvas><div id="crt"></div></div>
+<div id="now-playing" aria-live="polite"></div><div class="below"><span id="status"></span><span class="tag">ILLUSTRATED • 60 FPS</span></div>
+<div id="team-tools" hidden><button id="tag1">Relais J1 · T</button><button id="tag2">Relais J2 · Y</button><span>Deux combattants par équipe · vie conservée · relais toutes les 5 s</span></div><div id="mini-tools" hidden><button id="mini-pause">Pause / Reprendre</button><button id="mini-retry">Rejouer</button><button id="mini-exit">Quitter le défi</button></div><div id="training-tools" hidden><button id="reset">Réinitialiser · R</button><button id="guard">Garde : OFF</button></div>
+<details><summary>Guide des commandes <span>Clavier, manette & tactile</span></summary><div class="guide"><p><b>SE DÉPLACER</b><br>ZQSD / WASD ou flèches en solo<br>Reculer pour bloquer · avant ×2 pour courir</p><p><b>ATTAQUER</b><br>U / I : poings · J / K : pieds<br>Espace + direction : spécial<br>Espace + I ou K : furie (jauge pleine)</p><p><b>JOUEUR 2</b><br>Flèches · O / P : poings · L / M : pieds<br>Maj droite : spécial<br>Échap : pause · F2 : son · V : CRT<br>Relais : T (J1) / Y (J2) · R3 manette</p></div></details><footer>Vingt styles. Quinze arènes. Une seule couronne.<span>FURIE ’98 / ARCADE FIGHTING SYSTEM</span></footer></main>
 <div id="touch">
   <div id="stickzone"></div>
   <div id="stick"><div id="knob"></div></div>
-  <div class="btn" data-k="a">P</div><div class="btn" data-k="b">P+</div>
-  <div class="btn" data-k="c">K</div><div class="btn" data-k="d">K+</div>
+  <div role="button" aria-label="Poing" class="btn" data-k="a">P</div><div role="button" aria-label="Poing fort" class="btn" data-k="b">P+</div>
+  <div role="button" aria-label="Pied" class="btn" data-k="c">K</div><div role="button" aria-label="Pied fort" class="btn" data-k="d">K+</div>
   <div class="btn" data-k="sp">SPÉCIAL</div><div class="btn" data-k="fury">FURIE</div>
-  <div class="btn" data-k="ok">OK / II</div>
+  <div class="btn" data-k="tag">RELAIS</div><div class="btn" data-k="ok">OK / II</div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

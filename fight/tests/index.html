@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>Furie — vérifications</title><style>body{background:#12121c;color:#d9eed4;font:14px monospace;padding:24px}canvas{width:120px;background:#282535;margin:4px}</style><h1>Vérifications</h1><pre id="results">En cours…</pre><div id="gallery"></div><script type="module">
+import {Match} from '../src/game.js';
+import {CHARS} from '../src/chars.js';
+import {CPU} from '../src/ai.js';
+import {Sprite,POSES} from '../src/sprite.js';
+import {Score} from '../src/music.js';
+import {loadArt} from '../src/art.js';
+const out=document.querySelector('#results');out.textContent='';
+const assert=(ok,label)=>{if(!ok)throw new Error(label);out.textContent+='✓ '+label+'\n';};
+try {
+ await loadArt();
+ for(let i=0;i<8;i++) {
+  const M=new Match({chars:[CHARS[i],CHARS[(i+1)%8]],stage:{draw(){}},audio:{play(){}},onEnd(){}}), cpu=[new CPU(2),new CPU(2)];
+  for(let t=0;t<4000;t++){ M.update(cpu[0].read(M.f[0],M.f[1],M),cpu[1].read(M.f[1],M.f[0],M));for(const f of M.f)if(!Number.isFinite(f.x+f.y+f.hp)||f.hp<0)throw new Error('Invalid simulation '+i); }
+  assert(true,CHARS[i].name+' : simulation 4 000 pas');
+  const sp=new Sprite();sp.render(CHARS[i],CHARS[i].mat,POSES.stance,{state:'idle'});document.querySelector('#gallery').append(sp.canvas);
+  for(const state of ['walk','crouch','jump','attack','hit','ko','win','blockstun'])sp.render(CHARS[i],CHARS[i].mat,POSES.stance,{state,move:CHARS[i].specials[0],frame:30,time:42});
+ }
+ const M=new Match({chars:[CHARS[0],CHARS[1]],stage:{draw(){}},audio:{play(){}},onEnd(){throw new Error('Training ended');}});M.training=true;for(let i=0;i<100;i++)M.update({},{});const timer=M.timer,x=M.f[1].x;M.f[0].hp=30;
+ for(let i=0;i<500;i++)M.update({},{guard:true});
+ assert(M.timer===timer&&M.f[0].hp===M.f[0].ch.hp&&M.f[0].meter===100,'Entraînement : chrono, récupération et furie');
+ assert(M.f[1].x===x&&M.f[1].holdBack,'Garde du mannequin sans déplacement');
+ for(let theme=0;theme<3;theme++) {
+  const c=new OfflineAudioContext(2,60*22050,22050),noise=c.createBuffer(1,22050,22050);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const outGain=c.createGain();outGain.gain.value=.5;outGain.connect(c.destination);
+  const score=new Score({ctx:c,out:outGain,noiseBuf:noise});score.start(theme);clearInterval(score.timer);
+  for(let i=score.index;i<512;i++)score.tick(i,.08+i*score.step);
+  const rendered=await c.startRendering();let energy=0,peak=0;for(const sample of rendered.getChannelData(0)){if(!Number.isFinite(sample))throw new Error('Invalid audio');energy+=sample*sample;peak=Math.max(peak,Math.abs(sample));}
+  assert(energy>1&&peak<1,score.theme.title+' : 32 mesures rendues, signal valide, crête '+peak.toFixed(3));score.stop();
+ }
+ out.textContent+='\nTOUS LES CONTRÔLES SONT PASSÉS';
+} catch(e){out.textContent+='\nÉCHEC : '+e.stack;console.error(e);}
+</script>

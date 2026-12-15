@@ -1,3 +1,4 @@
+import { renderIllustrated } from './art.js';
 // Sprites procéduraux haute définition : squelette animé par poses, corps modelé par profils
 // anatomiques (muscles, vêtements), ombrage en 7 tons avec lumière de contre-jour, contours
 // calculés, visages détaillés et tissus animés. Rendu à 2× la résolution du jeu.
@@ -172,9 +173,8 @@ export class Sprite {
     this.canvas = document.createElement('canvas');
     this.canvas.width = W; this.canvas.height = H;
     this.ctx = this.canvas.getContext('2d');
-    this.img = this.ctx.createImageData(W, H);
-    this.buf = new Uint32Array(this.img.data.buffer);
-    this.pal = new Uint8Array(W * H); this.tone = new Uint8Array(W * H); this.grp = new Uint8Array(W * H); this.ord = new Uint16Array(W * H);
+    // Allocate the procedural rasterizer only if an illustrated atlas is unavailable.
+    this.img = null;
     this.ox = OX / RES; this.oy = OY / RES; this.w = W / RES; this.h = H / RES;
     this.chains = {};
     this.joints = { hf: [0, 0], hb: [0, 0], ff: [0, 0], fb: [0, 0] };
@@ -258,6 +258,12 @@ export class Sprite {
    * o : { flash, time, expr (0 neutre, 1 attaque, 2 touché, 3 victoire), mx, my (déplacement local), step }.
    */
   render(ch, mat, p, o = {}) {
+    if (renderIllustrated(this, ch, mat, p, o)) return this.canvas;
+    if (!this.img) {
+    this.img = this.ctx.createImageData(W, H);
+    this.buf = new Uint32Array(this.img.data.buffer);
+    this.pal = new Uint8Array(W * H); this.tone = new Uint8Array(W * H); this.grp = new Uint8Array(W * H); this.ord = new Uint16Array(W * H);
+    }
     this.pal.fill(0); this.ordN = 0;
     this.mx = (o.mx || 0) * RES; this.my = (o.my || 0) * RES; this.step = o.step !== false;
     const B = ch.build || DEF, s = ch.scale * RES, bw = B.bulk, mu = B.muscle, O = ch.outfit, F = mat.f, Bk = mat.b;

@@ -3,7 +3,7 @@ const MAP = [
   { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], sp: ['Space', 'KeyH'] },
   { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'], sp: ['Numpad0', 'ShiftRight', 'Slash'] },
 ];
-const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury'];
+const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury', 'tag'];
 const SX = [1, 1, 0, -1, -1, -1, 0, 1], SY = [0, 1, 1, 1, 0, -1, -1, -1];
 
 /**
@@ -36,7 +36,7 @@ export class Input {
       if (!e.repeat) { this.taps.add(e.code); this.keys.set(e.code, ++this.clock); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => this.reset());
     this.initTouch();
   }
 
@@ -46,7 +46,8 @@ export class Input {
     if (zone) {
       const R = 44;
       let id = null, ox = 0, oy = 0;
-      const place = (x, y) => { base.style.left = `${x}px`; base.style.top = `${y}px`; };
+      const place = (x, y) => { const r=zone.getBoundingClientRect(),margin=56; ox=Math.max(r.left+margin,Math.min(r.right-margin,x));oy=Math.max(r.top+margin,Math.min(r.bottom-margin,y));base.style.left = `${ox}px`; base.style.top = `${oy}px`; };
+      this.cancelStick=()=>{if(id!==null&&zone.hasPointerCapture(id))zone.releasePointerCapture(id);id=null;base.style.left='';base.style.top='';base.classList.remove('on');};
       const move = (e) => {
         let dx = e.clientX - ox, dy = e.clientY - oy;
         const m = Math.hypot(dx, dy);
@@ -66,14 +67,16 @@ export class Input {
         ox = e.clientX; oy = e.clientY; place(ox, oy); base.classList.add('on'); move(e);
       });
       zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) { e.preventDefault(); move(e); } });
-      zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+      zone.addEventListener('lostpointercapture', end); zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     }
     for (const el of document.querySelectorAll('[data-k]')) {
       const k = el.dataset.k;
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch[k] = true; if (k === 'ok') this.taps.add('Enter'); el.classList.add('on'); });
-      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { this.touch[k] = false; el.classList.remove('on'); });
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); this.touch[k] = true; if (k === 'ok') this.taps.add('Enter'); el.classList.add('on'); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, () => { this.touch[k] = false; el.classList.remove('on'); });
     }
   }
+
+  reset() { this.cancelStick?.(); this.keys.clear(); this.taps.clear(); this.touch = {}; this.prev = [{}, {}]; this.stick.on = false; this.stick.x = this.stick.y = 0; document.querySelectorAll('.on').forEach(el => el.classList.remove('on')); const knob = document.getElementById('knob'); if (knob) knob.style.transform = ''; }
 
   held(codes) { let t = 0; for (const c of codes || []) { const v = this.keys.get(c) || (this.taps.has(c) ? this.clock : 0); if (v > t) t = v; } return t; }
 
@@ -98,7 +101,7 @@ export class Input {
       const dx = (b(15) ? 1 : 0) - (b(14) ? 1 : 0), dy = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
       const s = dx || dy ? { on: true, x: dx, y: dy } : eightWay(pad.axes[0] || 0, pad.axes[1] || 0, 0.42, this.padSt[i]);
       if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }
-      o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.sp ||= b(5) || b(7); o.fury ||= b(4) || b(6); o.start = b(9);
+      o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.sp ||= b(5) || b(7); o.fury ||= b(4) || b(6); o.start = b(9); o.tag = b(11);
     }
     return o;
   }

@@ -1,3 +1,4 @@
+import { drawImpact, drawProjectileLight, drawAura } from './vfx.js';
 import { Fighter } from './fighter.js';
 import { THROW } from './data.js';
 import { text, FIRE, ICE } from './font.js';
@@ -8,9 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 function disc(ctx, cx, cy, r, color) {
-  ctx.fillStyle = color;
-  cx = Math.round(cx); cy = Math.round(cy);
-  for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5); ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1); }
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(cx,cy,Math.max(0,r),0,Math.PI*2);ctx.fill();
 }
 
 export class Match {
@@ -57,9 +56,10 @@ export class Match {
       if (this.phaseT >= 96) this.phase = 'fight';
       this.step(NONE, NONE);
     } else if (this.phase === 'fight') {
-      this.timer--;
+      if (!this.training) this.timer--;
       this.step(in1, in2);
-      if (a.hp <= 0 || b.hp <= 0) this.endRound(a.hp <= 0 && b.hp <= 0 ? null : a.hp > 0 ? a : b, 'K.O.');
+      if (this.training) { for (const f of this.f) { f.meter = 100; if (f.hp < f.ch.hp && (f.free || f.state === 'ko') && !f.airborne) { f.hp = f.redHp = f.ch.hp; if (f.state === 'ko') f.reset(f.x, f.facing); } } }
+      else if (a.hp <= 0 || b.hp <= 0) this.endRound(a.hp <= 0 && b.hp <= 0 ? null : a.hp > 0 ? a : b, 'K.O.');
       else if (this.timer <= 0) {
         const ra = a.hp / a.ch.hp, rb = b.hp / b.ch.hp;
         this.endRound(ra === rb ? null : ra > rb ? a : b, 'TEMPS ECOULE');
@@ -158,6 +158,7 @@ export class Match {
     }
     for (const p of this.proj) if (p.dead) { if (p.o.proj === p) p.o.proj = null; this.fx.push({ type: 'spark', x: p.x, y: p.y, t: 0, max: 8, col: p.o.ch.fx }); }
     this.proj = this.proj.filter((p) => !p.dead);
+    for (const c of this.calls) if (c) c.t--;
     this.updateFx();
   }
 
@@ -180,6 +181,7 @@ export class Match {
       this.sfx('block'); this.hitstop = 4;
       return true;
     }
+    const counter = def.state === 'attack';
     const inCombo = def.state === 'hit' || def.state === 'airhit';
     const scale = Math.max(0.4, 1 - 0.1 * (inCombo ? att.combo : 0));
     att.combo = inCombo ? att.combo + 1 : 1; att.comboT = 80;
@@ -200,6 +202,8 @@ export class Match {
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
     this.fx.push({ type: 'spark', x, y, t: 0, max: heavy ? 14 : 10, big: heavy, col: isProj || special ? att.ch.fx : null });
+    this.fx.push({type:'impact',x,y,t:0,max:heavy?24:16,big:heavy,col:att.ch.fx});
+    if(counter) this.calls[att.idx]={name:'CONTRE !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     this.hitstop = h.hitstop || 8;
     if (heavy) this.shake(5);
@@ -213,8 +217,10 @@ export class Match {
     this.stage.draw(ctx, cam, this.t);
     if (this.superT > 0) this.drawSuperBg(ctx, cam);
     const order = this.f[0].state === 'attack' || this.f[1].state === 'hit' ? [1, 0] : [0, 1];
+    const effects=!document.body.classList.contains('reduced-fx');
+    if(effects)for(const f of this.f)drawAura(ctx,f,cam,FLOOR,this.t);
     for (const i of order) this.f[i].draw(ctx, cam, FLOOR);
-    for (const p of this.proj) this.drawProj(ctx, p, cam);
+    for (const p of this.proj) { if(effects)drawProjectileLight(ctx,p,cam,FLOOR);this.drawProj(ctx,p,cam); }
     for (const e of this.fx) this.drawFx(ctx, e, cam);
     if (this.flashT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
     this.drawHud(ctx);
@@ -288,6 +294,7 @@ export class Match {
   }
 
   drawFx(ctx, e, cam) {
+    if(e.type==='impact'||e.type==='relay'){if(!document.body.classList.contains('reduced-fx'))drawImpact(ctx,e,cam,FLOOR);return;}
     const x = Math.round(e.x - cam), y = Math.round(FLOOR - e.y), k = e.t / e.max;
     if (e.type === 'dust') {
       ctx.fillStyle = k < 0.5 ? '#e8dcc8' : '#a89880';
@@ -336,13 +343,13 @@ export class Match {
       ctx.fillRect(i ? mx + MW - mw : mx, 211, mw, 5);
       text(ctx, full ? 'MAX !' : 'POW', i ? mx - 5 : mx + MW + 5, 210, { color: full ? FIRE : '#9ad8ff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
       const call = this.calls[i];
-      if (call && call.t-- > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? VIEW_W - 14 : 14, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
+      if (call && call.t > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? VIEW_W - 14 : 14, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
       if (f.combo >= 2 && f.comboT > 0) {
         text(ctx, `${f.combo} COUPS`, i ? VIEW_W - 12 : 12, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });
       }
     });
     // Chrono
-    const secs = String(Math.max(0, Math.ceil(this.timer / 60))).padStart(2, '0');
+    const secs = this.training ? '--' : String(Math.max(0, Math.ceil(this.timer / 60))).padStart(2, '0');
     ctx.fillStyle = '#0a0a14'; ctx.fillRect(VIEW_W / 2 - 15, 6, 30, 19);
     text(ctx, secs, VIEW_W / 2 + 1, 9, { scale: 2, color: this.timer < 600 && (this.t & 16) ? ['#fff', '#fff', '#fbb', '#f88', '#f55', '#f33', '#d11'] : FIRE, align: 'center' });
 
