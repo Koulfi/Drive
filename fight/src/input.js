@@ -1,9 +1,9 @@
 /** Clavier (positions physiques), manettes et commandes tactiles pour deux joueurs. */
 const MAP = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], sp: ['Space', 'KeyH'] },
-  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'], sp: ['Numpad0', 'ShiftRight', 'Slash'] },
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], dodge:['KeyQ'], sp: ['Space', 'KeyH'] },
+  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'], dodge:['NumpadAdd'], sp: ['Numpad0', 'ShiftRight', 'Slash'] },
 ];
-const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury', 'tag'];
+const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury', 'tag', 'dodge'];
 const SX = [1, 1, 0, -1, -1, -1, 0, 1], SY = [0, 1, 1, 1, 0, -1, -1, -1];
 
 /**
@@ -101,7 +101,7 @@ export class Input {
       const dx = (b(15) ? 1 : 0) - (b(14) ? 1 : 0), dy = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
       const s = dx || dy ? { on: true, x: dx, y: dy } : eightWay(pad.axes[0] || 0, pad.axes[1] || 0, 0.42, this.padSt[i]);
       if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }
-      o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.sp ||= b(5) || b(7); o.fury ||= b(4) || b(6); o.start = b(9); o.tag = b(11);
+      o.dodge ||= b(8);o.a ||= b(2); o.b ||= b(3); o.c ||= b(0); o.d ||= b(1); o.sp ||= b(5) || b(7); o.fury ||= b(4) || b(6); o.start = b(9); o.tag = b(11);
     }
     return o;
   }

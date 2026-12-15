@@ -17,7 +17,7 @@ export class Fighter {
     this.mat = alt ? ch.mat2 : ch.mat;
     this.P = Object.assign(Object.create(POSES), ch.poses || {});
     this.sprite = new Sprite();
-    this.ghostPool = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = this.sprite.canvas.width; c.height = this.sprite.canvas.height; return c; });
+
     // Ordre de priorité des manipulations : furies, puis « dragon », puis quarts de cercle
     const sp = ch.specials;
     this.moves = [ch.super, ch.super2, ...sp.filter((m) => m.motion === 'dp'), ...sp.filter((m) => m.motion !== 'dp')];
@@ -32,8 +32,8 @@ export class Fighter {
       x, y: 0, vx: 0, vy: 0, kvx: 0, facing, hp: this.ch.hp, redHp: this.ch.hp, state: 'idle', f: 0, move: null,
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
-      walkPh: 0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
-      trail: [], ghosts: [], hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
+      dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
+      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
     });
   }
 
@@ -88,7 +88,7 @@ export class Fighter {
       if ((sp === ch.super || sp === ch.super2) && this.meter < 100) continue;
       if(sp.cost&&this.meter<sp.cost)continue;
       if (sp.type === 'proj' && this.proj) continue;
-      if (cancel && this.move === sp) continue;
+      if (cancel && (this.move === sp || (this.move?.type && sp!==ch.super && sp!==ch.super2))) continue;
       return this.start(sp, strong, game);
     }
     if (!air && !cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale * BOX + 6)
@@ -96,7 +96,8 @@ export class Fighter {
     if (easy || (cmd && (cmd.sp || cmd.throw))) return false;
     if (cancel) {
       const m = this.move;
-      if (!(m.chain && (k === 'a' || k === 'c') && this.f >= m.s + m.a)) return false;
+      const next=NORMALS[this.inp.down?'c'+k:k],rank=v=>(v.sfx==='h'?2:1);
+      if(!next||m.type||!this.confirm||rank(next)<=rank(m))return false;
     }
     const id = air ? 'j' + k : this.inp.down ? 'c' + k : k;
     return this.start(NORMALS[id], strong, game);
@@ -105,11 +106,11 @@ export class Fighter {
   start(m, strong, game) {
     this.startPose = this.shown;
     this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
-    this.hitId = -1; this.confirm = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
+    this.hitId = -1; this.confirm = false; this.confirmHit = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
     if (!this.airborne) this.vx = 0;
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
-    if (m.type) { this.gain(5); game.callout(this, m); }
+    if (m.type) game.callout(this, m);
     if (m === this.ch.super || m === this.ch.super2) { this.meter = 0; game.superFlash(this, m); }
     else { if(m.cost)this.meter=Math.max(0,this.meter-m.cost);game.sfx(m.type ? 'special' : 'whoosh'); }
     return true;
@@ -117,17 +118,22 @@ export class Fighter {
 
   gain(v) { this.meter = Math.min(100, this.meter + v); }
 
+  /** Inputs are sampled even during hitstop: a short tap must not be lost. */
+  bufferInput(inp) {
+    for(const k of ['a','b','c','d'])if(inp[k]&&!this.prev[k]){this.btn={k,t:9};if(k==='b')this.throwTechT=6;}
+    if(inp.sp&&!this.prev.sp)this.spb=9;
+    if(inp.fury&&!this.prev.fury)this.fub=9;
+    if(inp.dodge&&!this.prev.dodge)this.dodgeT=9;
+    this.prev={a:inp.a,b:inp.b,c:inp.c,d:inp.d,sp:inp.sp,fury:inp.fury,dodge:inp.dodge};
+  }
+
   // ---------- Mise à jour ----------
   update(inp, opp, game) {
-    this.inp = inp; this.time++; this.f++;
+    this.inp = inp; this.prevWalkPh=this.walkPh;this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
     if (this.turn > 0) this.turn--;
     if (this.comboT > 0 && --this.comboT === 0) this.combo = 0;
-    for (const q of this.trail) q.life--;
-    if (this.trail.length && this.trail[0].life <= 0) this.trail.shift();
-    for (const g of this.ghosts) g.life--;
-    this.ghosts = this.ghosts.filter((g) => g.life > 0);
     const ch = this.ch;
     if (this.free && !this.airborne) {
       const nf = opp.x >= this.x ? 1 : -1;
@@ -136,12 +142,9 @@ export class Fighter {
     const hx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), rel = hx * this.facing;
     this.buf.push(5 + rel + (inp.down ? -3 : inp.up ? 3 : 0));
     if (this.buf.length > 60) this.buf.shift();
-    for (const k of ['a', 'b', 'c', 'd']) if (inp[k] && !this.prev[k]) this.btn = { k, t: 9 };
-    if (inp.sp && !this.prev.sp) this.spb = 9;
-    if (inp.fury && !this.prev.fury) this.fub = 9;
-    if (this.spb > 0) this.spb--;
-    if (this.fub > 0) this.fub--;
-    this.prev = { a: inp.a, b: inp.b, c: inp.c, d: inp.d, sp: inp.sp, fury: inp.fury };
+    this.bufferInput(inp);
+    if(this.spb>0)this.spb--;if(this.fub>0)this.fub--;if(this.dodgeT>0)this.dodgeT--;
+    if(this.dodgeCooldown>0)this.dodgeCooldown--;if(this.throwTechT>0)this.throwTechT--;
     if (this.btn && --this.btn.t < 0) this.btn = null;
     // Double appui : course avant / esquive arrière
     let dash = 0;
@@ -149,16 +152,18 @@ export class Fighter {
     if (rel !== 0 && this.lastRel !== rel && !inp.down && !inp.up) { if (this.tapT > 0 && this.tapDir === rel) dash = rel; this.tapT = 12; this.tapDir = rel; }
     this.lastRel = rel;
     this.holdBack = rel < 0 || !!inp.guard; this.holdDown = !!inp.down;
+    this.guardAge=this.holdBack?(this.wasGuard?this.guardAge+1:0):99;this.wasGuard=this.holdBack;
 
     switch (this.state) {
       case 'idle': case 'walk': case 'crouch':
         this.crouching = false;
+        if((this.dodgeT>0||(inp.a&&inp.c))&&!this.dodgeCooldown&&this.meter>=20){this.meter-=20;this.dodgeT=0;this.btn=null;this.dodgeCooldown=60;this.set('roll',3);this.rollDir=rel<0?-1:1;game.callout(this,{name:'ESQUIVE'});break;}
         if (this.tryAttack(opp, game)) break;
         if (dash) { this.set(dash > 0 ? 'dash' : 'backdash', 3); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
         if (inp.up) { this.set('prejump', 2); this.jumpHx = hx; this.vx = 0; }
         else if (inp.down) { if (this.state !== 'crouch') this.set('crouch', 5); this.vx = 0; this.crouching = true; }
-        else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx = hx * ch.walk * (rel > 0 ? 1 : 0.78); }
-        else { if (this.state !== 'idle') this.set('idle', 7); this.vx = 0; }
+        else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx += (hx * ch.walk * (rel > 0 ? 1 : 0.78)-this.vx)*.48; }
+        else { if (this.state !== 'idle') this.set('idle', 7); this.vx *= .5;if(Math.abs(this.vx)<.05)this.vx=0; }
         break;
       case 'prejump':
         if (this.spb > 0 && this.tryAttack(opp, game)) break;   // ↑ + Spécial
@@ -178,6 +183,11 @@ export class Fighter {
         if (this.f > 2 && this.tryAttack(opp, game)) break;
         if (this.f >= 12) { this.set('idle', 6); this.vx = 0; }
         break;
+      case 'roll':
+        this.vx=this.facing*this.rollDir*3.4*Math.sin(Math.PI*Math.min(1,this.f/22));
+        if(this.f>=4&&this.f<=15)this.invul=Math.max(this.invul,2);
+        if(this.f>=22){this.vx=0;this.set('idle',4);}
+        break;
       case 'backdash':
         this.vx = -this.facing * 3.8 * (this.f < 11 ? 1 : 0.3);
         if (this.f >= 15) { this.set('idle', 6); this.vx = 0; }
@@ -194,7 +204,7 @@ export class Fighter {
 
     // Physique
     this.x += this.vx + this.kvx;
-    if (this.state === 'walk' || this.state === 'dash') this.walkPh += (this.vx * this.facing) / (this.state === 'dash' ? 44 : 27) / ch.scale;
+    if (this.state === 'walk' || this.state === 'dash' || this.state === 'roll') this.walkPh += (this.vx * this.facing) / (this.state === 'dash' ? 44 : 27) / ch.scale;
     this.kvx *= 0.84;
     if (Math.abs(this.kvx) < 0.05) this.kvx = 0;
     if (this.airborne) {
@@ -245,7 +255,7 @@ export class Fighter {
 
   updateAttack(opp, game) {
     const m = this.move, f = this.f;
-    if (m.cancel && this.confirm && !this.airborne && (this.btn || this.spb > 0 || this.fub > 0) && this.tryAttack(opp, game, true)) return;
+    if ((m.cancel||(!m.fury&&m.type&&this.confirmHit&&this.meter>=100&&(this.fub>0||(this.spb>0&&(this.inp.b||this.inp.d))))) && this.confirm && !this.airborne && (this.btn || this.spb > 0 || this.fub > 0) && this.tryAttack(opp, game, true)) return;
     if (this.phase === 2) { if (--this.landT <= 0) this.endAttack(); return; }
     switch (m.type) {
       case undefined:
@@ -277,7 +287,7 @@ export class Fighter {
         if (f === end) {
           const side = opp.x >= this.x ? 1 : -1;
           this.x = opp.x + (this.strong ? side : -side) * 52 * this.ch.scale;
-          this.x = Math.max(16, Math.min(game.width - 16, this.x));
+          this.x = Math.max(16, Math.min(game.width - 16, this.x));this.prevX=this.x;this.prevX=this.x;
           this.facing = opp.x >= this.x ? 1 : -1;
           game.burst(this.x, 58 * this.ch.scale, this.ch.fx); game.sfx('special');
         }
@@ -337,7 +347,7 @@ export class Fighter {
     return [this.x - w, 0, this.x + w, (this.crouching ? 56 : 78) * s];
   }
 
-  get throwable() { return !this.airborne && !this.hidden && this.invul <= 0 && (this.free || this.state === 'attack' || this.state === 'dash') && this.state !== 'prejump'; }
+  get throwable() { return !this.airborne && !this.hidden && (this.invul <= 0 || this.state==='roll') && (this.free || this.state === 'attack' || this.state === 'dash' || this.state==='roll') && this.state !== 'prejump'; }
   get canBlock() { return !this.airborne && (this.free || this.state === 'blockstun'); }
 
   // ---------- Animation (continue, 60 images par seconde) ----------
@@ -438,47 +448,22 @@ export class Fighter {
     const st = this.state, m = this.move;
     const cl = (v) => Math.max(-8, Math.min(8, v));
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
-    const img = this.sprite.render(this.ch, this.mat, this.shown, { alpha,walkPhase:this.walkPh+Math.abs(this.vx)*alpha/44,crouching:this.crouching,landProgress:1-this.landT/Math.max(1,m?.r||1), state: st, move: m, frame: this.f, phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: this.time, step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
+    const img = this.sprite.render(this.ch, this.mat, this.shown, { alpha,vy:this.vy,walkPhase:(this.prevWalkPh??this.walkPh)+(this.walkPh-(this.prevWalkPh??this.walkPh))*alpha,crouching:this.crouching,landProgress:1-this.landT/Math.max(1,m?.r||1), state: st, move: m, frame: Math.max(0,this.f-1), phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: Math.max(0,this.time-1), step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
     this.lastX = this.x; this.lastY = this.y;
     const shake = st === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
     const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake, sy=floorY-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;
-    // Demi-tour et toupie : le sprite pivote autour de son axe vertical
-    let k = this.turn > 0 ? 1 - 2 * (this.turn / 6) ** 2 : 1;
-    if (this.spinA) k *= Math.cos(this.spinA);
-    if (Math.abs(k) < 0.18) k = k < 0 ? -0.18 : 0.18;
-    const scaleX = this.facing * k;
-    const special = st === 'attack' && m && m.type && m.type !== 'proj';
-
-    // Images rémanentes (course, coups spéciaux)
-    for (const g of this.ghosts) {
-      ctx.save(); ctx.globalAlpha = 0.16 * g.life; ctx.translate(Math.round(g.x - camX), Math.round(floorY - g.y)); ctx.scale(g.sx, 1);
-      ctx.drawImage(g.c, -S.ox, -S.oy, S.w, S.h); ctx.restore();
-    }
+    // Keep a full silhouette: vertical-axis squashing looked like torn limbs on spins.
+    const scaleX=this.facing;
     if (this.hidden) return;
-    if (st === 'attack' && m && m.type === 'tele' && (this.time & 1)) return; // scintillement avant/après la disparition
     // A small cast shadow stays on the floor and fades with jump height.
     const w=(19-Math.min(10,this.y*.1))*this.ch.scale*this.ch.build.bulk;
     ctx.save();ctx.translate(sx,floorY+1);ctx.scale(1,.17);ctx.globalAlpha=.32*Math.max(0,1-this.y/160);
     const shadow=ctx.createRadialGradient(0,0,0,0,0,w);shadow.addColorStop(0,'#000');shadow.addColorStop(1,'#0000');ctx.fillStyle=shadow;ctx.beginPath();ctx.arc(0,0,w,0,Math.PI*2);ctx.fill();ctx.restore();
     // Écrasement à la réception, étirement en l'air
-    const sy2 = 1 + this.sq + (this.airborne ? Math.min(0.05, Math.abs(this.vy) * 0.007) : 0);
+    const sy2 = 1 + this.sq*.35;
     ctx.save(); ctx.translate(sx, sy); ctx.scale(scaleX / sy2, sy2); ctx.drawImage(img, -S.ox, -S.oy, S.w, S.h); ctx.restore();
 
-    if (tick && (special || st === 'dash' || st === 'backdash') && this.time % 3 === 0) {
-      const c = this.ghostPool[(this.time / 3) & 3], g = c.getContext('2d');
-      g.clearRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
-      this.ghosts.push({ c, x: this.x, y: this.y, sx: scaleX, life: 4 });
-      if (this.ghosts.length > 3) this.ghosts.shift();
-    }
-    // Traînée du poing ou du pied pendant les coups appuyés
-    if (st === 'attack' && m && m.trail && m.limb && this.phase !== 2 && this.f >= m.s - 3 && (m.type || this.f < m.s + (m.a || 0) + 2)) {
-      if (tick) { const j = S.joints[m.limb]; this.trail.push({ x: this.x + scaleX * j[0], y: this.y - j[1], life: 7 }); if (this.trail.length > 9) this.trail.shift(); }
-    } else if (tick && this.trail.length) this.trail.shift();
-    const T = this.trail, fx = this.ch.fx;
-    for (let i = 1; i < T.length; i++) {
-      const a = T[i - 1], b = T[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2)), wd = Math.max(1, Math.round(b.life * 0.55));
-      ctx.fillStyle = b.life > 5 ? '#ffffff' : m && m.type ? (b.life > 3 ? fx[1] : fx[2]) : (b.life > 3 ? '#fff2b0' : '#f0a040');
-      for (let q = 0; q <= n; q++) ctx.fillRect(Math.round(a.x + (b.x - a.x) * q / n - camX - wd / 2), Math.round(floorY - (a.y + (b.y - a.y) * q / n) - wd / 2), wd, wd);
-    }
+    // Combat arcs are drawn in spells.js once, aligned to the active move.
+    // No bitmap ghosts or pixel-stamped trails remain over the realistic artwork.
   }
 }

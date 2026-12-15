@@ -34,9 +34,9 @@ addEventListener('keydown', () => audio.init(), { once: true });
 const portraits = CHARS.map((ch) => [ch.mat, ch.mat2].map((mat) => {
   const sp = new Sprite();
   sp.render(ch, mat, ch.poses.stance || POSES.stance);
-  return sp;
+  const thumb=document.createElement('canvas');thumb.width=224;thumb.height=208;thumb.getContext('2d').drawImage(sp.canvas,0,0,224,208);return {canvas:thumb,ox:sp.ox,oy:sp.oy,w:sp.w,h:sp.h};
 }));
-const animSprite = new Sprite(), liveSprites = CHARS.map(() => new Sprite());
+const animSprite = new Sprite(), liveSprites = Array(CHARS.length);
 
 // ---------- État global ----------
 const G = {
@@ -316,7 +316,8 @@ function draw(alpha=1) {
       line('SEUL  →  ←  ↓  ↑  OU EN SAUT : UN COUP CHACUN', 138);
       line('FURIES (JAUGE MAX) : SPECIAL + COUP FORT', 150, '#ffd23a');
       line('CLASSIQUE : ↓↘→  ↓↙←  →↓↘  + POING OU PIED', 164, '#9ad8ff');
-      line('LISTE COMPLETE : PAUSE PENDANT LE COMBAT', 180, FIRE);
+      line('ESQUIVE : Q / A OU P + K (20 POW)',180,'#b4e6ed');
+      line('RECUL AU DERNIER INSTANT : GARDE PARFAITE',190,'#b4e6ed');
       line('ECHAP : PAUSE   F2 : SON   V : FILTRE ECRAN', 204, '#a8a8c0');
       break;
     case 'mini-menu':
@@ -335,7 +336,7 @@ function draw(alpha=1) {
         ctx.fillStyle='#171d30';ctx.fillRect(x,y,bw,bh);
         ctx.save();ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip();
         const grad=ctx.createLinearGradient(x,y,x+bw,y+bh);grad.addColorStop(0,ch.fx[2]);grad.addColorStop(1,'#101522');ctx.fillStyle=grad;ctx.fillRect(x,y,bw,bh);
-        portrait(i,false,x+17,y+48*ch.scale,.48,false,G.sel.includes(i)?liveSprites[i]:null);ctx.restore();
+        portrait(i,false,x+17,y+48*ch.scale,.48,false,G.sel.includes(i)?(liveSprites[i]??=new Sprite()):null);ctx.restore();
         text(ctx,ch.name,x+bw/2,y+bh-7,{align:'center',color:'#fff',outline:'#080b16'});
         [0,1].forEach(side=>{
           if(side===1&&!isLocal())return;

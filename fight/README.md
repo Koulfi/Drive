@@ -4,11 +4,11 @@ Jeu de combat autonome, sans dépendance ni compilation. Ouvrir depuis un serveu
 
 ## Direction artistique
 
-Trente-deux combattants illustrés dans un style manga arcade, chacun avec une planche transparente de 16 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
+Trente-deux combattants illustrés dans un style réaliste inspiré des jeux de combat japonais, chacun avec une planche transparente de 24 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
 
 Les vingt-sept décors peints sont accompagnés d'effets animés : pétales et brume au sanctuaire, pluie et ronds dans l'eau sur le toit, scintillements et poussières lumineuses sur le port. Le rendu adapte sa résolution au viewport et à sa densité, avec lissage des illustrations et filtre CRT facultatif.
 
-Les fichiers de `assets/fighters/` et `assets/stages/` ont été créés avec l'outil intégré ImageGen. Les sources originales sont conservées dans le dossier des images générées de Codex. Les illustrations utilisent des personnages originaux décrits dans `src/chars.js`.
+Les fichiers de `assets/fighters/` et `assets/stages/` ont été créés avec l'outil intégré ImageGen. Les PNG sources sont conservés dans le projet, avec les copies WebP servies par le jeu. Les illustrations utilisent des personnages originaux décrits dans `src/chars.js`.
 
 ## Musique
 
@@ -81,8 +81,22 @@ Douze combattants et douze panoramas supplémentaires : Nyx (punk), Scarlet (act
 
 Chaque personnage dispose de six spéciaux directionnels et de deux furies, avec un ensemble de techniques distinct. Les effets comprennent flammes, pieds rotatifs, lames, foudre, projectiles guidés, boomerangs, mines, ondes sonores, boucliers et soins selon le personnage. Le terrain mesure 1 200 unités et la caméra défile dans les décors.
 
-Les 16 poses sont interpolées par déformation et fondu, avec interpolation de la position entre les pas de simulation. Les pauses d'impact ont été raccourcies. L'ombre reste au sol et s'estompe pendant le saut ; l'aura de pleine jauge ne dessine plus de cercle sous le personnage.
+Les 24 poses comportent des dessins intermédiaires de marche et de frappe. Le rendu utilise des transitions courtes et l’interpolation de position entre les pas de simulation. Les pauses d'impact ont été raccourcies. L'ombre reste au sol et s'estompe pendant le saut ; l'aura de pleine jauge ne dessine plus de cercle sous le personnage.
 
 Le manifeste permet une installation en plein écran paysage sur les navigateurs compatibles. Le bouton de plein écran tente également le verrouillage paysage. Les restrictions natives de chaque navigateur continuent de s'appliquer.
 
 `tests/refonte.html` valide les 256 techniques, les effets, les soins, les limites de caméra et le chargement des illustrations. `node --experimental-default-type=module tests/combat.mjs` vérifie les profils et les transitions de pose. Les planches sont chargées par lots de quatre et réduites en mémoire pour limiter le coût sur mobile.
+
+## Animation naturelle et gameplay — nouvelle version
+
+Les 32 planches sont refaites dans un style réaliste, avec matières et visages plus naturels. Les 768 poses se trouvent dans `assets/fighters-v2/` ; les prompts ImageGen sont dans `REALISM-ASSETS.json`. Les anciennes images restent archivées, mais ne sont plus chargées. Le moteur retire les fragments déconnectés et le voile alpha avant le rendu, conserve l’échelle des corps et n’utilise plus de maillage anatomique approximatif, de silhouettes rémanentes, de cercle d’aura ou de traînées en pixels.
+
+La marche démarre et s’arrête progressivement. Les coups disposent de poses intermédiaires de préparation, extension et retour, avec des effets limités à leur fenêtre active. Les positions des projectiles sont interpolées. Les décors ont chacun au moins trois animations attachées au panorama (trains, trafic, eau, rideaux, drapeaux, ventilateurs, écrans, foule, braises selon le lieu). L’option « Effets réduits » les fige.
+
+- **Esquive** : touche physique Q pour J1, pavé numérique + pour J2, P léger + K léger, Select sur manette ou bouton tactile. Coût : 20 POW. Invulnérabilité limitée au milieu du déplacement, récupération vulnérable, délai d’une seconde. Les projections restent efficaces.
+- **Garde parfaite** : reculer moins de cinq images avant l’impact. Évite les dégâts résiduels, réduit la durée de garde et rend 6 POW.
+- **Dégagement** : poing fort dans les six images précédant une projection simple. Les projections spéciales ne se dégagent pas.
+- **Enchaînements** : léger vers lourd sur contact, puis spécial ; certaines techniques confirmées peuvent être annulées en furie. Un coup dans le vide n’ouvre pas d’enchaînement. Les spéciaux lancés dans le vide ne donnent plus d’énergie gratuite.
+- **Réactivité** : les appuis brefs pendant les pauses d’impact restent en mémoire. L’entraînement affiche les dégâts du dernier enchaînement. L’ordinateur peut esquiver, punir une récupération et utiliser les soins lorsqu’ils sont utiles.
+
+Contrôle dédié : `tests/natural.html` vérifie les nouvelles règles, le détourage, les 768 poses et la variation visible des 27 décors. Les tests de relais, mini-jeux, spéciaux et formats mobiles restent applicables. Les animations restent basées sur des planches 2D ; ce n’est pas de la capture de mouvement.

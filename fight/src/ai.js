@@ -7,13 +7,14 @@ export class CPU {
     const lv = this.level, react = [0.3, 0.55, 0.85][lv], aggr = [0.4, 0.6, 0.8][lv];
     const d = Math.abs(opp.x - me.x), toward = opp.x > me.x ? 'right' : 'left', away = opp.x > me.x ? 'left' : 'right';
     const R = Math.random;
-    const sp = (...tags) => { const l = me.ch.specials.filter((s) => tags.includes(s.ai) && !s.air); return l[(R() * l.length) | 0] || null; };
+    const sp = (...tags) => { const l = me.ch.specials.filter((s) => tags.includes(s.ai) && !s.air && (!s.cost||s.cost<=me.meter) && (!s.heal||me.hp<me.ch.hp*.6)); return l[(R() * l.length) | 0] || null; };
     const sup = () => (R() < 0.5 ? me.ch.super : me.ch.super2);
 
     // Défense : décide une fois par menace s'il faut bloquer
     const pr = game.proj.find((p) => p.o === opp && Math.abs(p.x - me.x) < 60 && Math.sign(p.vx) === Math.sign(me.x - p.x));
     const atk = opp.state === 'attack' && opp.move && !opp.move.throw && d < 90 ? opp.move : null;
     const key = pr || atk;
+    if(pr&&me.free&&me.meter>=20&&!me.dodgeCooldown&&Math.abs(pr.x-me.x)<44&&R()<[.005,.018,.035][lv]){o.dodge=true;o[toward]=true;this.plan=null;return o;}
     if (key !== this.threat) { this.threat = key; this.guard = key && R() < react; }
     if (key && this.guard && (me.canBlock || me.state === 'dash')) {
       o[away] = true;
@@ -49,6 +50,10 @@ export class CPU {
     this.wait = [16, 8, 3][lv] + ((R() * 10) | 0);
 
     const go = (hold, t, press, cmd) => { this.plan = { hold, t, press, cmd }; };
+    const heal=me.ch.specials.find(s=>s.heal&&s.cost<=me.meter);
+    if(heal&&me.hp<me.ch.hp*.5&&d>145){go([],2,null,{k:'b',sp:heal});return o;}
+    const recovery=opp.state==='attack'&&opp.move&&opp.f>opp.move.s+(opp.move.a||opp.move.dur?.[opp.strong]||12)+[10,7,4][lv];
+    if(recovery&&d<80&&R()<react){go(d>50?[toward]:[],3,d<50?'b':'d');return o;}
     const r = R();
     if (me.meter >= 100 && d < 150 && r < 0.12 * aggr) return go([], 2, null, { k: 'b', sp: d < 60 || R() < 0.5 ? sup() : me.ch.super }), o;
     if (d > 130) {

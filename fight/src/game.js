@@ -1,5 +1,5 @@
 import { drawSpell, drawTechnique } from './spells.js';
-import { drawImpact, drawProjectileLight, drawAura } from './vfx.js';
+import { drawImpact, drawDust, drawGuard } from './vfx.js';
 import { Fighter } from './fighter.js';
 import { THROW } from './data.js';
 import { text, FIRE, ICE } from './font.js';
@@ -100,7 +100,7 @@ export class Match {
     this.prevCamX=this.camX;for(const f of this.f){f.prevX=f.x;f.prevY=f.y;}
     if (this.shakeT > 0) this.shakeT--;
     if (this.flashT > 0) this.flashT--;
-    if (this.hitstop > 0) { this.hitstop--; this.updateFx(); return; }
+    if (this.hitstop > 0) { this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);this.hitstop--; this.updateFx(); return; }
     const [a, b] = this.f;
     a.update(in1, b, this); b.update(in2, a, this);
 
@@ -120,6 +120,10 @@ export class Match {
     for (const [att, def] of [[a, b], [b, a]]) {
       const m = att.move;
       if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable && Math.abs(def.x - att.x) < m.range * att.ch.scale * 1.15 + 10) {
+        if(!m.type&&def.throwTechT>0){
+          for(const f of [att,def]){f.move=null;f.vx=0;f.set('idle',3);f.invul=12;f.throwTechT=0;f.btn=null;}
+          const d=att.x<def.x?1:-1;att.kvx=-d*3;def.kvx=d*3;this.calls[def.idx]={name:'DEGAGEMENT !',t:48};this.fx.push({type:'block',x:(att.x+def.x)/2,y:48,t:0,max:12});this.sfx('block');continue;
+        }
         def.facing = -att.facing; att.grabbed = true;
         this.hit(att, def, { ...m, kd: 1, lvl: 'throw' }, def.x, 50, false);
       }
@@ -134,7 +138,7 @@ export class Match {
     }
     for (const [att, def, hb, x, y] of hits) {
       att.hitId = hb.id; att.confirm = true;
-      const blocked = this.hit(att, def, hb.h, x, y, false);
+      const blocked = this.hit(att, def, hb.h, x, y, false);att.confirmHit=!blocked;
       const m = att.move;
       if (blocked && m && m.type === 'rush' && m.every >= 30) att.f = m.s + m.dur[att.strong];
       if (m && m.type === 'dive') { att.move = null; att.set('jump', 4); att.vy = 4.8; att.vx = -att.facing * 1.5; att.airAtk = true; att.jumpRel = 0; } // rebond
@@ -142,7 +146,7 @@ export class Match {
 
     // Projectiles
     for (const p of this.proj) {
-      p.t++; p.life--; if (p.cool > 0) p.cool--;
+      p.prevX=p.x;p.prevY=p.y;p.t++; p.life--; if (p.cool > 0) p.cool--;
       const target=this.f[1-p.o.idx];
       if(p.m.homing)p.vy+=(Math.max(-2.2,Math.min(2.2,(target.y+48-p.y)*.055))-p.vy)*.055;
       if(p.m.returning&&p.t===55)p.vx*=-1;
@@ -181,19 +185,22 @@ export class Match {
     const atWall = def.x <= this.camX + 14 || def.x >= this.camX + this.viewW - 14;
     const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
     if (def.canBlock && def.holdBack && guard && h.lvl !== 'throw') {
-      def.set('blockstun', 2); def.stun = h.bs; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
-      if (special) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
+      const perfect=def.guardAge<5;
+      def.set('blockstun', 2); def.stun = perfect?Math.max(3,Math.floor(h.bs*.55)):h.bs;def.guardAge=99; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
+      if (special&&!perfect) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
       att.gain(2); def.gain(1.5);
-      this.fx.push({ type: 'block', x, y, t: 0, max: 10 });
+      this.fx.push({ type: 'block', x, y, t: 0, max: 10,perfect });
+      if(perfect){def.gain(6);this.calls[def.idx]={name:'GARDE PARFAITE',t:44};}
       this.sfx('block'); this.hitstop = 2;
       return true;
     }
-    const counter = def.state === 'attack';
+    const counter = def.state === 'attack'&&def.f<def.move?.s;
+    const punish=def.state==='attack'&&def.move&&def.f>=def.move.s+(def.move.a||def.move.dur?.[def.strong]||10);
     const inCombo = def.state === 'hit' || def.state === 'airhit';
     const scale = Math.max(0.4, 1 - 0.1 * (inCombo ? att.combo : 0));
     att.combo = inCombo ? att.combo + 1 : 1; att.comboT = 80;
-    const dmg = dmgBase * scale;
+    const dmg = dmgBase * scale*(counter?1.1:1);att.comboDamage=(inCombo?att.comboDamage||0:0)+dmg;att.confirmHit=true;
     def.hp = Math.max(0, def.hp - dmg);
     att.gain(dmg * 0.75); def.gain(dmg * 0.45);
     def.flash = 3;
@@ -206,12 +213,11 @@ export class Match {
       def.y = Math.max(def.y, 0.01); def.juggle++; def.bounced = false; def.crouching = false;
     } else {
       def.hitPose = def.crouching ? 'hitC' : y > 46 ? 'hitHi' : 'hitLo';
-      def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs; def.kvx = dir * h.push; def.vx = 0;
+      def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs+(counter?2:0); def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
-    this.fx.push({ type: 'spark', x, y, t: 0, max: heavy ? 14 : 10, big: heavy, col: isProj || special ? att.ch.fx : null });
-    this.fx.push({type:'impact',x,y,t:0,max:heavy?24:16,big:heavy,col:att.ch.fx});
-    if(counter) this.calls[att.idx]={name:'CONTRE !',t:52};
+    this.fx.push({type:'impact',x,y,t:0,max:heavy?16:11,big:heavy,col:att.ch.fx});
+    if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     this.hitstop = Math.min(h.hitstop||5,h.fury?10:heavy?6:3);
     if (heavy) this.shake(5);
@@ -226,10 +232,9 @@ export class Match {
     if (this.superT > 0) this.drawSuperBg(ctx, cam);
     const order = this.f[0].state === 'attack' || this.f[1].state === 'hit' ? [1, 0] : [0, 1];
     const effects=!document.body.classList.contains('reduced-fx');
-    if(effects)for(const f of this.f)drawAura(ctx,f,cam,FLOOR,this.t);
-    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, alpha);
-    if(effects)for(const f of this.f)drawTechnique(ctx,f,cam,FLOOR,this.t+alpha);
-    for (const p of this.proj) { if(effects)drawProjectileLight(ctx,p,cam,FLOOR);this.drawProj(ctx,p,cam); }
+    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, this.hitstop>0||this.superT>0?0:alpha);
+    if(effects)for(const f of this.f)drawTechnique(ctx,f,cam,FLOOR,this.t+alpha,alpha);
+    for (const p of this.proj) { const shown={...p,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*alpha,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*alpha,t:p.t+alpha};this.drawProj(ctx,shown,cam); }
     for (const e of this.fx) this.drawFx(ctx, e, cam);
     if (this.flashT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(0, 0, this.viewW, VIEW_H); }
     this.drawHud(ctx);
@@ -245,81 +250,13 @@ export class Match {
     text(ctx,this.superMove.name,this.viewW/2,174,{scale:2,color:FIRE,outline:'#151225',align:'center'});
   }
 
-  drawProj(ctx, p, cam) {
-    if(p.m.effect){drawSpell(ctx,p,cam,FLOOR);return;}
-    const [c0, c1, c2] = p.o.ch.fx, x = p.x - cam, y = FLOOR - p.y, s = p.m.size, d = Math.sign(p.vx);
-    if (p.m.ground) { // onde de choc au sol
-      for (let i = 0; i < 5; i++) {
-        const h = 6 + ((p.t * 3 + i * 7) % 16);
-        ctx.fillStyle = i % 2 ? c1 : c2; ctx.fillRect(Math.round(x - d * i * 6) - 2, FLOOR - h, 5, h);
-        ctx.fillStyle = c0; ctx.fillRect(Math.round(x - d * i * 6) - 1, FLOOR - h, 2, 3);
-      }
-      return;
-    }
-    const kind = p.m.kind, R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
-    if (kind === 'ball') { // ballon de basket qui tourne
-      const r = Math.round(6 * s), a = p.t * 0.35;
-      disc(ctx, x, y, r + 1, '#3a1a08'); disc(ctx, x, y, r, '#e8701a'); disc(ctx, x - 1, y - 2, Math.round(r * 0.55), '#ff9a3a');
-      for (let k = -r; k <= r; k++) { const q = Math.sqrt(r * r - k * k); R(x + Math.cos(a) * k, y + Math.sin(a) * k, 1, 1, '#3a1a08'); R(x + k, y + Math.round(Math.sin(a) * q * 0.5), 1, 1, '#3a1a08'); }
-      return;
-    }
-    if (kind === 'disc') { // vinyle
-      const r = Math.round(7 * s), sq = p.t & 2 ? 0.45 : 0.6;
-      for (let dy = -Math.round(r * sq); dy <= Math.round(r * sq); dy++) { const w = Math.round(Math.sqrt(1 - (dy / (r * sq)) ** 2) * r); R(x - w, y + dy, w * 2, 1, dy & 1 ? '#18181c' : '#2c2c34'); }
-      R(x - 2 * s, y - 1, Math.round(4 * s), 2, c1); R(x - 1, y, 1, 1, '#18181c'); R(x - r + 2, y - 2, 3, 1, '#ffffff');
-      for (let i = 1; i <= 3; i++) R(x - d * (r + i * 4), y + (i & 1 ? 1 : -2), 3, 1, c2);
-      return;
-    }
-    if (kind === 'kunai') { // lame
-      const n = Math.max(1, Math.round(s * 1.5));
-      for (let q = 0; q < n; q++) {
-        const yy = y + (q - (n - 1) / 2) * 7;
-        R(x - d * 6 - (d < 0 ? 0 : 0), yy, 12, 1, '#dfe6f2'); R(x + d * 3 - 2, yy - 1, 5, 3, '#aab4c6'); R(x + d * 6, yy, 2, 1, '#ffffff');
-        R(x - d * 8 - 1, yy - 1, 3, 3, '#b8202a'); for (let i = 1; i <= 3; i++) R(x - d * (10 + i * 5), yy, 3, 1, c2);
-      }
-      return;
-    }
-    if (kind === 'card') { // cartes ou billets qui virevoltent
-      const n = Math.max(2, Math.round(s * 2.5));
-      for (let q = 0; q < n; q++) {
-        const a = p.t * 0.4 + q * 2.1, xx = x - d * q * 5, yy = y + Math.sin(a) * (3 + s * 3), h = Math.max(1, Math.round(Math.abs(Math.cos(a)) * 5));
-        R(xx - 4, yy - h / 2 - 1, 9, h + 2, '#1a2a1a'); R(xx - 3, yy - h / 2, 7, h, s > 1.2 ? '#8ae08a' : '#f4f4f0'); R(xx - 1, yy - h / 2 + 1, 3, Math.max(1, h - 2), s > 1.2 ? '#2a8a3c' : '#b01e2e');
-      }
-      return;
-    }
-    if (kind === 'beam') { // rayon
-      const len = Math.round(34 * Math.max(1, s)), h = Math.round(5 * s), x0 = d > 0 ? x - len : x;
-      R(x0, y - h - 1, len, h * 2 + 2, c2); R(x0, y - h + 1, len, h * 2 - 2, c1); R(x0 + (d > 0 ? 6 : 0), y - Math.max(1, h - 3), len - 6, Math.max(2, h * 2 - 6), c0);
-      disc(ctx, x, y, h + 3 + (p.t & 2 ? 1 : 0), c1); disc(ctx, x, y, h, c0);
-      return;
-    }
-    const fl = p.t & 2 ? 1 : 0;
-    for (let i = 3; i >= 1; i--) disc(ctx, x - d * i * 6 * s, y + (i & 1 ? 1 : -1), Math.round((7 - i * 1.6) * s), i === 1 ? c1 : c2);
-    disc(ctx, x, y, Math.round(9 * s) + fl, c2);
-    disc(ctx, x + d, y, Math.round(6.5 * s), c1);
-    disc(ctx, x + d * 2, y, Math.round(3.5 * s) + fl, c0);
-  }
+  drawProj(ctx,p,cam){drawSpell(ctx,p.m.effect?p:{...p,m:{...p.m,effect:p.m.kind||'plasma'}},cam,FLOOR);}
 
-  drawFx(ctx, e, cam) {
-    if(e.type==='impact'||e.type==='relay'){if(!document.body.classList.contains('reduced-fx'))drawImpact(ctx,e,cam,FLOOR);return;}
-    const x = Math.round(e.x - cam), y = Math.round(FLOOR - e.y), k = e.t / e.max;
-    if (e.type === 'dust') {
-      ctx.fillStyle = k < 0.5 ? '#e8dcc8' : '#a89880';
-      for (const s of [-1, 1]) ctx.fillRect(x + s * Math.round(4 + k * 12) - 2, y - 3 - Math.round(k * 5), 4 - Math.round(k * 2), 3 - Math.round(k * 2));
-    } else if (e.type === 'block') {
-      ctx.fillStyle = k < 0.4 ? '#ffffff' : '#7ec8ff';
-      const r = Math.round(4 + k * 9);
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.fillRect(x + Math.round(Math.cos(a) * r) - 1, y + Math.round(Math.sin(a) * r) - 1, 2, 2); }
-      if (k < 0.5) disc(ctx, x, y, 3, '#d8f0ff');
-    } else {
-      const c = e.col || ['#ffffff', '#ffe04a', '#ff7a14'], R = e.big ? 22 : 13;
-      if (k < 0.55) { disc(ctx, x, y, Math.round(R * 0.45 * (1 - k)), c[1]); disc(ctx, x, y, Math.round(R * 0.25 * (1 - k)), c[0]); }
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4 + 0.3, d0 = R * k * 0.6, d1 = R * (0.35 + k * 0.75), sz = e.big ? 3 : 2;
-        ctx.fillStyle = c[i % 2 ? 1 : 2];
-        for (const d of [d0, (d0 + d1) / 2, d1]) ctx.fillRect(x + Math.round(Math.cos(a) * d) - 1, y + Math.round(Math.sin(a) * d) - 1, sz - (d === d1 ? 1 : 0), sz - (d === d1 ? 1 : 0));
-      }
-    }
+  drawFx(ctx,e,cam){
+    const reduced=document.body.classList.contains('reduced-fx');
+    if(e.type==='dust'){if(!reduced)drawDust(ctx,e,cam,FLOOR);return;}
+    if(e.type==='block'){drawGuard(ctx,e,cam,FLOOR);return;}
+    if(!reduced)drawImpact(ctx,e,cam,FLOOR);
   }
 
   drawHud(ctx) {
@@ -340,6 +277,7 @@ export class Match {
         ctx.fillStyle = '#0a0a14'; ctx.fillRect(mx - 1, 25, 8, 8);
         ctx.fillStyle = f.wins > k ? '#ffd23a' : '#4a4a5a'; ctx.fillRect(mx, 26, 6, 6);
       }
+      if(this.training&&f.comboDamage>0)text(ctx,'DMG '+Math.round(f.comboDamage),i?this.viewW-12:12,72,{color:'#d8e6e9',shadow:'#101424',align:i?'right':'left'});
       // Jauge de puissance
       const MW = 84, mx = i ? this.viewW - 14 - MW : 14, full = f.meter >= 100;
       ctx.fillStyle = '#0a0a14'; ctx.fillRect(mx - 2, 209, MW + 4, 9);
