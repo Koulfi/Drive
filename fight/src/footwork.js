@@ -11,7 +11,9 @@ export function stepAt(phase,stride){
  const u=wrap(phase),v=Math.max(0,2*u-1);
  // During stance the contact point moves back by exactly the distance travelled.
  // Swing starts and ends at the same velocity as stance, even when walking backwards.
- return {x:stride*(.25-u+ease(v)),lift:Math.sin(Math.PI*v)**2,planted:u<=.5};
+ const lift=Math.sin(Math.PI*v)**2;
+ return {x:stride*(.25-u+ease(v)),lift,planted:u<=.5,
+  roll:lift*(.085+.24*Math.cos(Math.PI*v))};
 }
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -130,6 +132,28 @@ function paint(g,part,pivot,pos,rotation=0,axis=0,projection=1){
  g.drawImage(part.copy,part.x0-pivot.x,part.y0-pivot.y);g.restore();
 }
 const endpoint=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r});
+
+// Guide the knuckles first, then solve the elbow. This keeps a straight jab
+// level, with a shallower arc on the way out than on the way back.
+export function armAt(arms,motion,scale){
+ const {shoulder,far,hand,armLength,foreLength}=arms;
+ const u=clamp(motion.punch),a=angle(shoulder,far),b=angle(far,hand);
+ const targetA=-.02-motion.lean+.91*motion.aim,targetB=-.09-motion.lean+motion.aim;
+ const base=length(shoulder,far),glove=Math.max(.69*foreLength,length(far,hand)+2.25/scale);
+ const sleeve=mix(base,armLength,u),cuff=mix(glove,foreLength,u);
+ if(!u)return {lift:a+motion.shoulder,reach:b+motion.wrist,sleeve,cuff};
+ const arc=4*u*(1-u)*(.32+1.6*motion.cross+1.95*motion.recoil)/scale;
+ const x=mix(base*Math.cos(a)+glove*Math.cos(b),armLength*Math.cos(targetA)+foreLength*Math.cos(targetB),u);
+ const y=mix(base*Math.sin(a)+glove*Math.sin(b),armLength*Math.sin(targetA)+foreLength*Math.sin(targetB),u)+arc;
+ const d=Math.min(sleeve+cuff,Math.max(Math.abs(sleeve-cuff)+.001,Math.hypot(x,y)));
+ const axis=Math.atan2(y,x);
+ const bend=(r,s)=>Math.acos(Math.max(-1,Math.min(1,(r*r+d*d-s*s)/(2*r*d))));
+ // Solve from the calibrated guard. Layer the wind-up on the joints after
+ // solving so a tightly folded arm cannot flip across the shoulder.
+ const folded=(1-u)**2;
+ return {lift:axis+bend(sleeve,cuff)+folded*motion.shoulder,
+  reach:axis-bend(cuff,sleeve)+folded*motion.wrist,sleeve,cuff};
+}
 function drawGuard(g,rig,centre,torso,motion,scale){
  const {arms,body}=rig;
  g.save();g.translate(torso.x,torso.y);g.rotate(motion.lean);g.translate(-centre.x,-centre.y);
@@ -141,12 +165,8 @@ function drawGuard(g,rig,centre,torso,motion,scale){
  }
  if(motion.profile!==1){g.translate(centre.x,0);g.scale(motion.profile,1);g.translate(-centre.x,0);}
  if(arms){
-  const {shoulder,far,hand,upper,fore,armLength,foreLength}=arms;
-  const a=angle(shoulder,far),b=angle(far,hand),u=motion.punch;
-  const lift=mix(a+motion.shoulder,-.02-motion.lean+motion.aim*.91,u);
-  const reach=mix(b+motion.wrist,-.09-motion.lean+motion.aim,u);
-  const sleeve=mix(length(shoulder,far),armLength,u);
-  const cuff=mix(Math.max(.69*foreLength,length(far,hand)+2.25/scale),foreLength,u);
+  const {shoulder,upper,fore,armLength,foreLength}=arms;
+  const {lift,reach,sleeve,cuff}=armAt(arms,motion,scale);
   const elbow=endpoint(shoulder,lift,sleeve),zero={x:0,y:0};
   if(motion.punch>0){
    const knuckle=endpoint(elbow,reach,cuff),a=motion.lean;
@@ -189,14 +209,29 @@ export function drawFootwork(g,frame,ch,o,pose){
  motion.sink+=low*(horse?6.5:15.5);
  motion.dx-=low*1.45;motion.lean+=low*.16;motion.near-=.18*low;
  motion.shoulder-=.12*low;motion.wrist+=.09*low;
+ const impact=o.impact;
+ if(impact&&!impact.receiving){
+  const {pressure,follow}=impact;
+  motion.dx+=1.38*pressure-.62*follow;
+  motion.lean+=.036*pressure-.019*follow;
+  motion.sink+=.83*follow;
+  motion.near-=.12*follow;
+  motion.shoulder+=.08*pressure;
+ }
  if(o.state==='hit'||o.state==='blockstun'){
   const blocked=o.state==='blockstun',body=o.hitPose==='hitLo'||o.hitPose==='hitC';
-  const absorb=(.58+.42*ease(Math.min(1,Math.max(0,age/2))))*ease(Math.min(1,Math.max(0,(o.stun??6)/6)));
+  const response=impact?.receiving?impact.absorb:1;
+  const absorb=response*ease(clamp((o.stun??6)/6));
   motion.dx-=(blocked?2:3.6)*absorb;
   motion.sink+=(blocked?2.8:body?5.4:1.6)*absorb;
   motion.lean+=(blocked?-.085:body?.25:-.29)*absorb;
   motion.near+=(blocked?-.61:.39)*absorb;
   motion.wrist-=(blocked?.43:.24)*absorb;motion.shoulder+=(blocked?.14:.47)*absorb;
+  if(impact?.receiving){
+   motion.dx-=1.1*impact.pressure;
+   motion.near+=.15*impact.follow;
+   motion.wrist-=.14*impact.follow;
+  }
  }
  const spin=move?.spin||0,turn=move?.turn||0,across=Math.cos(turn),depth=Math.sin(turn);
  motion.dx+=(move?.dx||0)+air.direction*air.air*1.1;
@@ -206,10 +241,12 @@ export function drawFootwork(g,frame,ch,o,pose){
  motion.shoulder+=.4*air.load-.41*air.tuck+.24*air.land+(move?.shoulder||0);
  motion.wrist+=.33*air.air-.32*air.land+(move?.wrist||0);
  motion.aim=move?.aim||0;
+ motion.cross=move?.cross||0;
+ motion.recoil=move?.recoil||0;
  // Shoulders lead the pelvis slightly. Pass through a narrower profile on
  // both sides without dissolving one silhouette into another.
  const shoulders=turn+.24*spin;
- motion.profile=1-.23*spin*Math.sin(shoulders)**2;
+ motion.profile=1-.23*spin*Math.sin(shoulders)**2-.055*motion.cross;
  motion.back=spin>.5&&Math.cos(shoulders)<-.08;motion.twist=-.09*depth;
  const {dx,sink,lean}=motion;
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
@@ -225,8 +262,12 @@ export function drawFootwork(g,frame,ch,o,pose){
   const pivot={x:hip.x+dx/scale,y:hip.y+sink/scale+(hip.x-centre.x)*lean};
   if(spin)pivot.x=mix(pivot.x,torso.x+(hip.x-centre.x)*across,spin);
   const inward=horse?0:(i===0?1:-1)*stride*.071;
-  const stepWeight=Math.max(weight,advance);
-  let foot={x:ankle.x+(step.x+inward)*stepWeight,y:ankle.y-stepWeight*step.lift*(horse?2.45:3.1+advance*3)/scale};
+  // Return the free foot first, keeping the support ankle planted longer.
+  const transfer=weight*(1-weight);
+  const stepWeight=Math.max(weight+transfer*(.36-.86*step.lift),advance);
+  const pivotHeel=!horse&&i===0?motion.cross*(1-air.air):0;
+  let foot={x:ankle.x+(step.x+inward)*stepWeight,
+   y:ankle.y-(stepWeight*step.lift*(horse?2.45:3.1+advance*3)+1.08*pivotHeel)/scale};
   if(spin&&i===0)foot.x=mix(foot.x,centre.x-(3+across*3)/scale,spin);
   if(move?.down&&o.move?.pose?.[1]==='slide'&&i===0)foot.x-=move.chamber*10/scale;
   const fold=kneeAt(pivot,foot,upper,lower,bend),fwd=i===legs.length-1;
@@ -234,7 +275,7 @@ export function drawFootwork(g,frame,ch,o,pose){
                y:knee.y+(foot.y-ankle.y)*.5+(pivot.y-hip.y)*.5};
   const flex=horse?.4:fwd?.56:bend<0?.12:.35;
   let mid={x:mix(guide.x,fold.x,flex)+step.lift*weight*.6/scale,y:mix(guide.y,fold.y,flex)};
-  let toe=step.lift*weight*(o.backward?-.08:.085)+.16*depth*spin;
+  let toe=step.roll*stepWeight*(advance?1:o.walkDirection??(o.backward?-1:1))+.16*depth*spin+.15*pivotHeel;
   // Compress against the planted ankle, then free the two knees at
   // different rates. The rear heel comes up behind the pelvis at the apex.
   const compression=clamp(air.compress/7+(move?.sink||0)/12+evade+low);

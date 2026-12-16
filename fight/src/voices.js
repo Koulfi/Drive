@@ -1,28 +1,40 @@
-import {clips} from './vocal-clips.js';
+import {clips,takes} from './vocal-clips.js';
 
-// Unvoiced breaths, accented strikes, techniques, finishers, hits, KOs, victories.
-// Keep each role within a single recording session so its timbre stays consistent.
 export const cues=['effort','strike','special','fury','hurt','ko','win'];
-const takes={
- baggo:[[6,7,18,1,14],[0,2,3,10,12,22],[9,4,15,20],[16,9,4],[17,13,23,21],[16,13,2],[4,12,9]],
- batec:[[1,2,4,5,12],[0,3,7,8,11],[6,9,14,15],[18,6,16],[19,20,21,17],[18,10,8],[6,14,13]],
- halgrimm:[[7,5,4],[1,2,4],[3,0,2],[6,0],[4,5,7],[3,6],[0,2]],
- bosch:[[20,21,11,29],[12,15,23,24,32],[13,16,19,25,33],[14,17,28,34],[5,22,31,38],[35,36,39,40],[3,4,6,7,18,41]],
- martian:[[0,1,3,5],[2,6,11],[4,7,8],[8,4],[0,2,5],[7,4],[6,8]],
- volonda:[[5,8,10,20,30],[4,7,11,12,21],[9,13,14,15,22],[25,29,9],[18,19,23,24],[25,13,29],[31,32,34]],
- ame:[[1,4,5,9,19],[0,13,15,16,25],[3,14,21,24],[2,6,17],[22,23,25,13],[14,6,2],[3,21,24]],
- sky:[[0,1,3],[2,5,1],[2,4],[4,5],[0,3,5],[4,2],[5,1]]
-};
-// Performer, playback ratio, presence in dB. Small changes preserve natural diction.
+// Dedicated performer, playback ratio and vocal presence in dB.
 export const voices={
- akio:['baggo',1,1],shen:['halgrimm',.98,-1],jules:['batec',.94,1],deon:['bosch',.92,-2],
- kage:['bosch',.97,1],aran:['halgrimm',1.045,1],victor:['baggo',.925,-2],nova:['batec',1.055,2],
- orion:['baggo',.97,-3],elise:['sky',1,1],ace:['volonda',1.03,1],iris:['ame',.955,-1],
- volt:['batec',1.02,1],pip:['bosch',1.095,2],razor:['baggo',.95,2],zeta:['martian',1.12,2],
- kick:['baggo',1.055,1],riley:['sky',1.04,1],maya:['martian',.975,0],lyra:['volonda',.995,1],
- nyx:['volonda',.91,2],scarlet:['ame',.98,1],diya:['sky',1.025,-1],amina:['volonda',.935,-1],
- pixel:['martian',1.055,1],ada:['ame',1,0],verse:['bosch',.94,1],skye:['sky',1.075,2],
- morrigan:['ame',.895,-2],nora:['martian',.935,-1],chiron:['halgrimm',.88,-1],bront:['bosch',.795,-3]
+ akio:["baggo",1,1],
+ shen:["halgrimm",0.98,-1],
+ jules:["jules",1.015,1],
+ deon:["bosch",0.92,-2],
+ kage:["kage",0.965,-2],
+ aran:["aran",1.025,0],
+ victor:["victor",0.92,0],
+ nova:["batec",1.055,2],
+ orion:["orion",0.96,-1],
+ elise:["sky",1,1],
+ ace:["ace",0.955,2],
+ iris:["iris",0.94,0],
+ volt:["volt",1.035,2],
+ pip:["pip",1.045,1],
+ razor:["razor",0.9,2],
+ zeta:["zeta",1.06,2],
+ kick:["kick",1.01,2],
+ riley:["riley",1.01,1],
+ maya:["martian",0.975,0],
+ lyra:["lyra",1.015,0],
+ nyx:["volonda",0.91,2],
+ scarlet:["scarlet",1.01,2],
+ diya:["diya",0.94,0],
+ amina:["amina",0.9,0],
+ pixel:["pixel",1.09,2],
+ ada:["ame",1,0],
+ verse:["verse",0.935,1],
+ skye:["skye",1.04,1],
+ morrigan:["morrigan",0.95,-2],
+ nora:["nora",1.02,0],
+ chiron:["chiron",0.89,-2],
+ bront:["bront",0.855,-1],
 };
 const gainFor={effort:.56,strike:.77,special:.93,fury:1,hurt:.66,ko:.99,win:.91};
 const priority={effort:1,strike:2,hurt:3,special:4,fury:5,ko:6,win:5};

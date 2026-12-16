@@ -64,7 +64,17 @@ export function createMenu({audio,input,launch,home,characters,getCharacter}){
   preview=true;listen.textContent='Arrêter la musique';
  };
  $('arena').onchange=()=>{if(preview)audio.music(true,Math.max(0,+$('arena').value));};
- $('voice-test').onclick=()=>{enable();audio.voice(audition(),cue.value,0);};
+ function hearVoice(){
+  enable();
+  audio.voice(audition(),cue.value,0);
+ }
+ $('voice-test').onclick=hearVoice;
+ for(const [id,delta] of [['voice-prev',-1],['voice-next',1]]){
+  $(id).onclick=()=>{
+   cast.selectedIndex=(cast.selectedIndex+delta+characters.length)%characters.length;
+   hearVoice();
+  };
+ }
  const dodge=document.querySelector('[data-k=dodge]'),hint=dodge.querySelector('small');
  function updateDodge(match){
   const msg=match.phase==='fight'?match.f[0].dodgeStatus:'Attente';

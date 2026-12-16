@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furie ’98 · Vérification des voix</title>
+<style>body{margin:5vw auto;padding:0 20px;max-width:48rem;background:#0a0e16;color:#cfdaea;font:16px/1.5 system-ui}a{color:#ff945e}pre{white-space:pre-wrap}h1{color:#fff4e0}</style>
+</head><body>
+<a href="../">‹ Furie ’98</a><h1>Vérification des voix</h1>
+<p>Rendu hors ligne d’un cri de spécial par combattant, avec les réglages de la partie. Le test reste silencieux.</p>
+<pre aria-live="polite">Chargement…</pre>
+<script type="module">
+import {VocalBank, voices} from '../src/voices.js';
+import {CHARS} from '../src/chars.js';
+const out=document.querySelector('pre');
+const passed=new Set(),results=[];
+for(const ch of CHARS){
+ try{
+  const ctx=new OfflineAudioContext(1,36000,24000);
+  const event=await new VocalBank().play(ctx,ctx.destination,ch.id,'special',0);
+  if(!event)throw Error('lecture impossible');
+  const data=(await ctx.startRendering()).getChannelData(0);
+  const peak=data.reduce((v,s)=>Math.max(v,Math.abs(s)),0);
+  if(!(peak>.05&&peak<1))throw Error('crête '+peak);
+  passed.add(voices[ch.id][0]);
+  results.push('✓ '+ch.name.padEnd(12)+(20*Math.log10(peak)).toFixed(1)+' dBFS');
+ }catch(e){results.push('✗ '+ch.name+' · '+e.message);}
+ out.textContent=results.join('\n');
+}
+out.textContent+='\n\n'+passed.size+' / '+CHARS.length+' voix distinctes chargées et rendues.';
+</script></body></html>

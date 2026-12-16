@@ -200,7 +200,12 @@ export class Match {
     const guard = h.lvl === 'mid' || (h.lvl === 'low' && def.holdDown) || (h.lvl === 'high' && !def.holdDown);
     const atWall = def.x <= this.camX + 14 || def.x >= this.camX + this.viewW - 14;
     const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
-    if (def.canBlock && def.holdBack && guard && h.lvl !== 'throw') {
+    const blocked=!!(def.canBlock && def.holdBack && guard && h.lvl !== 'throw');
+    const beat={at:this.t,heavy,blocked};
+    def.contactBeat={...beat,receiving:true};
+    if(!isProj && !(att.contactBeat?.at===this.t && att.contactBeat.receiving))
+      att.contactBeat={...beat,receiving:false};
+    if (blocked) {
       const perfect=def.guardAge<5;
       def.set('blockstun', 2); def.stun = perfect?Math.max(3,Math.floor(h.bs*.55)):h.bs;def.guardAge=99; def.crouching = def.holdDown; def.kvx = dir * (h.push + 0.6);
       if (special&&!perfect) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
@@ -244,13 +249,13 @@ export class Match {
   // ---------- Rendu ----------
   draw(ctx, alpha=1) {
     const sx = this.shakeT>0 ? Math.sin((this.t+alpha)*1.46)*(this.shakeT+1-alpha)*.32 : 0;
-    const blend=this.frozen||this.hitstop>0||this.superT>0?1:alpha;
+    const blend=this.frozen||this.superT>0?1:alpha;
     const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
     this.stage.draw(ctx, cam, this.t+alpha, this.viewW);
     if (this.superT > 0) this.drawSuperBg(ctx, cam);
     const order = this.f[0].state === 'attack' || this.f[1].state === 'hit' ? [1, 0] : [0, 1];
     const effects=!document.body.classList.contains('reduced-fx');
-    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, blend);
+    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, blend,this.t+alpha);
     if(effects)for(const f of this.f)drawTechnique(ctx,f,cam,FLOOR,this.t+alpha,blend);
     for (const p of this.proj) { const shown={...p,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*blend,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*blend,t:p.t+blend};this.drawProj(ctx,shown,cam); }
     for (const e of this.fx) this.drawFx(ctx, e, cam);

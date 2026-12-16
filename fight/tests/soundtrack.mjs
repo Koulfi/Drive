@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {CHARS} from '../src/chars.js';
 import {Score,THEMES} from '../src/music.js';
 import {readFile} from 'node:fs/promises';
 import {voices,cues,variants,VocalBank,loadVoice} from '../src/voices.js';
 import {clips} from '../src/vocal-clips.js';
 
-const profiles=new Set(),themes=new Set(),used=new Set();
+const owners=new Map(),fingerprints=new Set(),profiles=new Set(),themes=new Set(),used=new Set();
 let count=0;
 const bank=new VocalBank();
 globalThis.fetch=async url=>{
@@ -16,6 +17,8 @@ for(const {id} of CHARS){
  assert.ok(voices[id],id);
  profiles.add(voices[id].join('/'));
  const pcm=await loadVoice(id),pack=voices[id][0];
+ assert.ok(!owners.has(pack),id+' shares a voice with '+owners.get(pack));
+ owners.set(pack,id);
  for(const kind of cues){
   const pool=variants(id,kind);
   assert.ok(new Set(pool).size>=2);
@@ -28,6 +31,10 @@ for(const {id} of CHARS){
    assert.equal(samples.at(-1),0);
    if(used.has(pack+take))continue;
    used.add(pack+take);
+   const hash=createHash('sha256').update(samples).digest('hex');
+   assert.ok(!fingerprints.has(hash),'Repeated PCM in '+pack);
+   fingerprints.add(hash);
+   assert.ok(samples.every(x=>Math.abs(x)<32767));
    const rms=Math.sqrt(samples.reduce((sum,v)=>sum+(v/32768)**2,0)/n);
    assert.ok(rms>.065&&rms<.16,pack+' '+take);
   }
@@ -35,6 +42,8 @@ for(const {id} of CHARS){
  }
 }
 assert.equal(profiles.size,CHARS.length);
+assert.equal(owners.size,32);
+assert.equal(fingerprints.size,487);
 assert.equal(used.size,Object.values(clips).reduce((n,p)=>n+Object.keys(p).length,0));
 console.log('✓',used.size,'prises humaines sans écrêtage, avec variantes pour chaque réaction');
 const score=new Score({});

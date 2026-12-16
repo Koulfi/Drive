@@ -6,7 +6,28 @@ const ramp=(t,a,b)=>{const u=clamp((t-a)/Math.max(.001,b-a));return u*u*(3-2*u);
 const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const tau=2*Math.PI;
 const neutral=()=>({chamber:0,extension:0,high:0,punch:0,load:0,drive:0,brace:0,recoil:0,
- shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0});
+ shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0});
+
+// At f=0 the simulator has just accepted the command. Use that first display
+// interval as part of the wind-up, and still arrive exactly on the active tick.
+export function attackFrame(f,alpha,startup){
+ return f<=startup?(f+alpha)*startup/(startup+1):f-1+alpha;
+}
+
+// The impact clock advances while simulation poses are held. These are
+// visual offsets only, independent of how many times a frame is painted.
+export function impactAt(beat,clock){
+ if(!beat)return null;
+ const t=clock-beat.at;
+ if(t<0||t>=10)return null;
+ const peak=beat.heavy?2.45:1.75;
+ const force=beat.blocked?.38:beat.heavy?1:.64;
+ return {
+  pressure:force*pulse(t,0,peak,peak,peak+4),
+  follow:force*pulse(t,peak*.5,peak+1.6,peak+1.6,10),
+  absorb:ramp(t,0,peak),receiving:beat.receiving
+ };
+}
 
 // Physics remains on the 60 Hz simulation. Joint poses are sampled at the
 // interpolated height, including when a jump becomes an aerial attack.
@@ -45,13 +66,24 @@ export function turnAt(m,age,duration){
 // Release the old limb over the wind-up, with time to fold before a repeat.
 function connect(p,from,f,s){
  if(!from)return p;
- const duration=Math.min(6,Math.max(1,s*.84));
- const u=ramp(f,0,duration);
+ const duration=Math.min(7,Math.max(1,s*.94));
  for(const key in p){
   let a=from[key]??0;
   if(key==='turn'&&a)a=-((tau-a%tau)%tau);
-  const retract=(key==='punch'||key==='extension')&&a>.1;
-  p[key]=mix(a,p[key],retract?ramp(f,0,duration*.75):u);
+  // The new hips and knee are already moving as the previous fist folds.
+  // A repeated strike instead reloads that joint before extending again.
+  const tip=key==='punch'||key==='extension';
+  const wrist=key==='wrist'||key==='guard'||key==='chamber';
+  const release=ramp(f,0,duration*(tip?.67:wrist?1:.82));
+  if((key==='aim'&&from.punch>.1)||(key==='down'&&from.extension>.1)){
+   p[key]=mix(a,p[key],ramp(f,.33*duration,.92*duration));
+   continue;
+  }
+  const enter=tip&&a>.1?ramp(f,.23*duration,.76*duration):
+   ramp(f,0,duration*(Math.abs(a)<.008?.28:wrist?.8:.55));
+  // Bound the weight of the outgoing pose, including for large angle changes.
+  const retain=(1-release)*(1-enter*(tip?.14:.45));
+  p[key]=a*retain+p[key]*enter*(Math.abs(a)<.008?1:1-retain);
  }
  return p;
 }
@@ -67,6 +99,13 @@ function normal(m,f,kind,link){
  p.guard=force*((knee?.26:-.18)*shoulder+.12*p.recoil);
  p.shoulder=force*(.31*p.load-.17*hip+.08*p.recoil);
  p.wrist=force*(-.29*p.load+.16*p.recoil);
+ if(!knee){
+  p.cross=(hard?1:.36)*pulse(f,.07*m.s,m.s-.45,m.s+.4,m.s+m.a+m.r*.64);
+  p.guard-=.14*p.cross;
+  p.lean+=.036*p.cross-.027*p.recoil;
+  p.wrist-=.28*p.recoil;
+  p.dx+=.8*p.cross;
+ }
  if(m.crouch){
   if(knee){
    p.down=.61*hip;p.sink=(hard?4:2)*hip;p.high=0;
@@ -101,7 +140,8 @@ export function techniqueAt(o){
  const airborne=m.air||m.type==='rise';
  // Ease the limbs down during descent. Keep a little extension to absorb
  // into the first planted frames, especially on a fast descending kick.
- const ground=airborne&&o.vy<=0?.27+.73*ramp(o.height??60,0,44):1;
+ const landing=m.type==='rise'?ramp(age,2,6):1;
+ const ground=airborne&&o.vy<=0?1-.73*landing*(1-ramp(o.height??60,0,44)):1;
  if(m.type==='proj'){
   const last=((m.shots||1)-1)*(m.interval||0);
   let throwArm=0;
@@ -144,8 +184,16 @@ export function techniqueAt(o){
    p.guard=.29*thrust;p.shoulder=-.45*thrust;
   }else{
    const volley=m.alt||m.fury,cycle=tau*Math.max(0,age)/(m.every||7);
-   p.drive=thrust*power;p.punch=thrust*(volley?.67+.33*Math.cos(cycle):m.effect==='blade'?1:.43);
-   p.guard=thrust*(volley?.38*Math.cos(cycle):-.18);
+   const beat=.5+.5*Math.cos(cycle);
+   p.drive=thrust*power*(volley?.64+.36*beat:1);
+   p.punch=thrust*(volley?.19+.81*beat:m.effect==='blade'?1:.43);
+   p.guard=thrust*(volley?-.31*Math.cos(cycle-.35):-.18);
+   if(volley){
+    p.cross=thrust*(.5+.5*Math.cos(cycle+.54));
+    p.aim=thrust*(.145*Math.cos(cycle*.5)-.08);
+    p.shoulder=thrust*.25*Math.sin(cycle);
+    p.dx=thrust*.95*Math.cos(cycle+.46);
+   }
    p.lean=thrust*(m.effect==='gravity'?.33:.19);
    p.sink+=thrust*4;p.run=(m.hop||m.alt)?0:stride;
    p.steps=clamp(age/duration)*duration*Math.abs(m.vx||0);
@@ -177,6 +225,6 @@ export function techniqueAt(o){
   p.sink=(m.heal?-2:6)*hold;p.lean=hold*(m.heal?-.075:.11);
   p.shoulder=-.35*hold;p.wrist=-.54*hold;p.guard=-.38*hold;
  }else return null;
- if(ground!==1&&!(m.type==='rise'&&age<0))for(const key in p)p[key]*=ground;
+ if(ground!==1)for(const key in p)p[key]*=ground;
  return connect(p,o.link,f,s);
 }

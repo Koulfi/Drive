@@ -13,6 +13,12 @@ nav{display:flex;align-items:center;gap:7px;margin-left:auto}
 header button,.test-audio button,#mini-tools button,#training-tools button,#team-tools button{
  display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:650;min-height:41px;border-radius:6px;border-color:#ebeef22e;background-color:#0a0e16d9;backdrop-filter:blur(12px)}
 header button:hover,.test-audio button:hover{border-color:#ff8c56;background:#14151b}
+.audition,.audition>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.audition>div{width:57%;flex:none}
+.audition #voice-cast{flex:1;min-width:0;width:auto}
+.audition button{font:500 24px/1 Inter;min-width:35px;min-height:36px;border-radius:6px;padding:0 6px 3px;color:#ffa87a;background:#202b3d;border:1px solid #465267}
+.audition button:hover{background:#37445b}
+@media(max-width:400px){.audition label{font-size:12px}.audition>div{width:62%;gap:3px}.audition #voice-cast{padding-inline:3px}}
 .voice-credits{display:block;color:#bbc7db;font-size:12px;text-align:center;margin-top:16px;text-underline-offset:3px}
 #listen[hidden]{display:none}
 #fullscreen{padding:9px 11px}

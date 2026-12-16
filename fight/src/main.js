@@ -350,10 +350,13 @@ function draw(alpha=1) {
 // ---------- Boucle à pas fixe (60 images par seconde) ----------
 let last = performance.now(), acc = 0;
 function frame(now) {
-  acc += Math.min(100, now - last); last = now;
-  let n = 0;
-  while (acc >= 1000 / 60 && n++ < 4) { update(); acc -= 1000 / 60; }
-  if(G.scene!=='mode'&&G.scene!=='title')draw(Math.min(1,acc/(1000/60)));
+  const step=1000/60;
+  acc += Math.max(0,Math.min(100, now - last)); last = now;
+  // Keep the sub-frame phase after a slow frame, without carrying a backlog.
+  const ticks=Math.floor(acc/step);
+  acc-=ticks*step;
+  for(let i=0;i<Math.min(4,ticks);i++)update();
+  if(G.scene!=='mode'&&G.scene!=='title')draw(acc/step);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

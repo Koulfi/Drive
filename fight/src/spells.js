@@ -1,5 +1,5 @@
 import { contactLight, officeTechnique, signatureProjectile } from './signatures.js';
-import { turnAt } from './technique-motion.js';
+import { turnAt, attackFrame } from './technique-motion.js';
 import { drawAegis } from './aegis.js';
 import { cinema, prop } from './art.js';
 
@@ -103,7 +103,7 @@ export function drawSpell(g,p,cam,floor){
 /** One effect pass, only while the corresponding limb/technique is active. */
 export function drawTechnique(g,f,cam,floor,t,alpha=1){
  const m=f.move;if(f.state!=='attack'||!m||f.hidden||f.phase===2)return;
- const frame=Math.max(0,f.f-1+alpha),age=frame-m.s-(m.type==='tele'?m.gone:0);
+ const frame=attackFrame(f.f,alpha,m.s),age=frame-m.s-(m.type==='tele'?m.gone:0);
  const active=m.a||m.dur?.[f.strong||0]||(m.type==='buff'?m.r:m.type==='rise'?18:10);
  const office=f.ch.id==='maya'&&!!m.type;
  const charging=m.type==='proj'&&(office||['fire','plasma','lightning','beam','spirit'].includes(m.effect));

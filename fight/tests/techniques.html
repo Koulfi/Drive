@@ -32,6 +32,7 @@ function reset(){
  if(move&&!move.air)f.start(move,1,match);
 }
 const chains={
+ cross:{label:'Direct → poing fort → spécial',length:54,inputs:{2:{a:true},6:{b:true},12:{sp:true}}},
  low:{label:'Direct bas → uppercut',length:40,inputs:{4:{a:true},9:{b:true}},hold:19},
  sweep:{label:'Balayage → garde',length:45,inputs:{6:{d:true}},hold:24},
  sequence:{label:'Direct → pied haut → spécial',length:60,inputs:{2:{a:true},6:{d:true},16:{sp:true}}},

@@ -1,4 +1,4 @@
-import { techniqueAt } from './technique-motion.js';
+import { techniqueAt, attackFrame, impactAt } from './technique-motion.js';
 import { drawFighter } from './art.js';
 import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
@@ -37,7 +37,7 @@ export class Fighter {
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
       hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,
-      low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,
+      low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
     });
   }
@@ -555,7 +555,7 @@ export class Fighter {
     else this.walkBlend=Math.max(0,this.walkBlend-.21);
   }
 
-  draw(ctx, camX, floorY, alpha=1) {
+  draw(ctx, camX, floorY, alpha=1, clock=this.time+alpha) {
     const tick = this.drawnAt !== this.time;
     this.drawnAt = this.time;
     const st = this.state, m = this.move;
@@ -564,7 +564,7 @@ export class Fighter {
     const interp=(a,b)=>a+(b-a)*alpha;
     const options = {
       low:io(interp(this.prevLow,this.low)),tail:this.tail,tailAge:this.time-this.tailStart-1+alpha,
-      hitPose:this.hitPose,stun:this.stun+1-alpha,
+      hitPose:this.hitPose,stun:this.stun+1-alpha,impact:impactAt(this.contactBeat,clock),
       alpha, vy:interp(this.prevVy,this.vy), link:this.link, backward:this.walkBack,
       height:interp(this.prevY??this.y,this.y), takeoff:this.takeoff,
       airDirection:this.jumpHx*this.facing, landing:Math.max(0,this.landing-1+alpha),
@@ -573,7 +573,8 @@ export class Fighter {
       walkDirection:interp(this.prevWalkDirection,this.walkDirection),
       walkPhase:interp(this.prevWalkPh,this.walkPh),
       crouching:this.crouching, landProgress:1-this.landT/Math.max(1,m?.r||1),
-      state:st, move:m, frame:this.f-1, phase:this.phase, strong:this.strong,
+      state:st, move:m, frame:st==='attack'&&m&&this.phase!==2?attackFrame(this.f,alpha,m.s)-alpha:this.f-1,
+      phase:this.phase, strong:this.strong,
       flash:this.flash>0, expr, time:Math.max(0,this.time-1), step:tick,
       mx:tick?cl((this.x-this.lastX)*this.facing):0, my:tick?-cl(this.y-this.lastY):0
     };
