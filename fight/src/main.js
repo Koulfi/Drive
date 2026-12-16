@@ -9,7 +9,7 @@ import { CHARS } from './chars.js';
 import { Sprite, POSES, RES } from './sprite.js';
 import { makeStages } from './stages.js';
 import { text, FIRE, ICE } from './font.js';
-import { Sound } from './audio.js';
+import { Sound, bindSound } from './audio.js';
 import { Input } from './input.js';
 import { CPU } from './ai.js';
 
@@ -19,17 +19,17 @@ ctx.imageSmoothingEnabled = true;
 canvas.width = 1280; canvas.height = 896;
 ctx.fillStyle = '#17121f'; ctx.fillRect(0,0,1280,896);
 ctx.fillStyle = '#f5bc63'; ctx.font = '26px system-ui'; ctx.textAlign = 'center'; ctx.fillText('PRÉPARATION DU TOURNOI…',640,448);
+const audio=new Sound();
+bindSound(audio,document.getElementById('sound'),document.getElementById('mobile-sound'));
 await loadArt(true);
 const stages = makeStages();
 const arenaSelect = document.getElementById('arena');
 arenaSelect.innerHTML = '<option value="-1">Décor du personnage</option><option value="-2">Aléatoire</option>' + stages.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');
-const audio = new Sound();
+
 const input = new Input();
 const LEVELS = ['FACILE', 'NORMAL', 'DIFFICILE'];
 const DARK = '#1a0a2a';
 
-addEventListener('pointerdown', () => audio.init(), { once: true });
-addEventListener('keydown', () => audio.init(), { once: true });
 
 const animSprite = new Sprite();
 // ---------- État global ----------
@@ -80,7 +80,7 @@ async function startMini() {
   audio.music(true,stages.indexOf(stage));G.mini=new MiniGame({kind,char,stage,audio});G.paused=false;go('mini');
 }
 function launch(mode) {
-  audio.init(); audio.music(false); G.demo = false; G.mode = mode; G.ready = [false, !isLocal()]; G.picks=[[],[]];
+  if(!audio.ready)audio.init(); audio.music(false); G.demo = false; G.mode = mode; G.ready = [false, !isLocal()]; G.picks=[[],[]];
   if(mode==='team') { const pool=[...CHARS.keys()].sort(()=>Math.random()-.5); G.picks[1]=pool.slice(0,2); G.sel[1]=G.picks[1][0]; }
   G.result = null; G.paused = false; go('select'); mobile.launch();
   if(!document.body.classList.contains('immersive'))canvas.scrollIntoView({block:'center',behavior:'smooth'});
@@ -99,7 +99,6 @@ for (const el of document.querySelectorAll('[data-mode]')) el.onclick = () => la
 document.getElementById('difficulty').onchange=e=>G.level=Number(e.target.value);
 document.getElementById('fx-quality').onchange=e=>document.body.classList.toggle('reduced-fx',e.target.value==='reduced');
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){document.body.classList.add('reduced-fx');document.getElementById('fx-quality').value='reduced';}
-document.getElementById('sound').onclick = () => { audio.init(); const muted = audio.toggleMute(); document.getElementById('sound').textContent = muted ? 'Son : OFF' : 'Son : ON'; };
 document.getElementById('filter').onclick = () => document.body.classList.toggle('crt');
 
 document.getElementById('music-volume').oninput = e => { audio.score.volume = Number(e.target.value)/100; if (audio.score.bus) audio.score.bus.gain.value = audio.score.volume*.8; };
@@ -152,7 +151,7 @@ function update() {
   G.t++;
   const solo = !isLocal() || G.scene === 'title' || G.scene === 'mode';
   const m1 = input.menu(0, solo), m2 = input.menu(1);
-  if (input.tapped('F2')) { const muted = audio.toggleMute(); document.getElementById('sound').textContent = muted ? 'Son : OFF' : 'Son : ON'; }
+  if (input.tapped('F2')) audio.toggleMute();
   if (input.tapped('KeyV')) document.body.classList.toggle('crt');
 
   switch (G.scene) {

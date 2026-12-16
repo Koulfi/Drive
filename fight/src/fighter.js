@@ -1,4 +1,4 @@
-import { normalKind, strikeAt } from './guard.js';
+import { techniqueAt } from './technique-motion.js';
 import { drawFighter } from './art.js';
 import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
@@ -36,7 +36,7 @@ export class Fighter {
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
-      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
+      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,
     });
   }
 
@@ -107,12 +107,12 @@ export class Fighter {
   }
 
   start(m, strong, game) {
-    this.link=this.state==='attack'&&normalKind(this.move)
-      ? strikeAt(this.move,Math.max(0,this.f-1),this.link) : null;
+    this.link=this.state==='attack'?techniqueAt({state:this.state,move:this.move,
+      frame:this.f-1,phase:this.phase,strong:this.strong,vy:this.vy,height:this.y,link:this.link}):null;
     this.startPose = this.shown;
     this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
     this.hitId = -1; this.confirm = false; this.confirmHit = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
-    if (!this.airborne) this.vx = 0;
+    if (!this.airborne) {this.vx=0;this.takeoff=false;this.jumpHx=0;}
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
     if (m.type) game.callout(this, m);
@@ -134,6 +134,7 @@ export class Fighter {
 
   // ---------- Mise à jour ----------
   update(inp, opp, game) {
+    this.prevVy=this.vy;this.landing=Math.min(20,this.landing+1);
     this.inp = inp; this.prevWalkPh=this.walkPh;this.prevWalkBlend=this.walkBlend;this.prevWalkDirection=this.walkDirection;this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
@@ -165,7 +166,7 @@ export class Fighter {
         if((this.dodgeT>0||(inp.a&&inp.c))&&!this.dodgeCooldown&&this.meter>=20){this.meter-=20;this.dodgeT=0;this.btn=null;this.dodgeCooldown=60;this.set('roll',3);this.rollDir=rel<0?-1:1;game.callout(this,{name:'ESQUIVE'});break;}
         if (this.tryAttack(opp, game)) break;
         if (dash) { this.set(dash > 0 ? 'dash' : 'backdash', 3); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
-        if (inp.up) { this.set('prejump', 2); this.jumpHx = hx; this.vx = 0; }
+        if (inp.up) { this.set('prejump', 2); this.takeoff=true;this.jumpHx = hx; this.vx = 0; }
         else if (inp.down) { if (this.state !== 'crouch') this.set('crouch', 5); this.vx = 0; this.crouching = true; }
         else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx += (hx * ch.walk * (rel > 0 ? 1 : 0.78)-this.vx)*.48; }
         else { if (this.state !== 'idle') this.set('idle', 7); this.vx *= .5;if(Math.abs(this.vx)<.05)this.vx=0; }
@@ -240,7 +241,10 @@ export class Fighter {
 
   land(game) {
     const P = this.P;
-    this.y = 0; this.vy = 0; this.sq = -0.09;
+    this.takeoff=false;
+    const absorb=this.state!=='airhit'&&this.move?.type!=='rush';
+    this.landing=absorb?0:20;
+    this.y=0;this.vy=0;this.sq=absorb?0:-.09;
     game.dust(this.x, 0);
     const m = this.move;
     if (this.state === 'airhit') {
@@ -279,7 +283,7 @@ export class Fighter {
         if (!m.air && f >= m.s + m.r) this.endAttack();
         break;
       case 'rise':
-        if (this.phase === 0 && f >= m.s) { this.phase = 1; this.vy = m.vy[this.strong]; this.vx = m.vx * this.facing; this.y = 0.01; this.invul = m.invul; this.airF = 0; this.airT = (2 * this.vy) / GRAVITY; }
+        if (this.phase === 0 && f >= m.s) { this.phase = 1; this.vy = m.vy[this.strong]; this.vx = m.vx * this.facing; this.y = 0.01; this.takeoff=false; this.invul = m.invul; this.airF = 0; this.airT = (2 * this.vy) / GRAVITY; }
         break;
       case 'dive':
         if (f < m.s) { this.vx = 0; this.vy = 1 + GRAVITY; }
@@ -455,6 +459,7 @@ export class Fighter {
       this.walkPh+=dx*this.facing/strideFor(this.ch);
       this.walkBlend=Math.min(1,this.walkBlend+.16);
     }else if(this.state==='walk'||this.state==='idle')this.walkBlend=Math.max(0,this.walkBlend-.13);
+    else if(this.state==='prejump'||this.state==='jump')this.walkBlend=Math.max(0,this.walkBlend-.25);
     else if(this.state==='attack')this.walkBlend=Math.max(0,this.walkBlend-1/Math.max(3,Math.min(7,this.move.s)));
     else this.walkBlend=0;
   }
@@ -467,7 +472,9 @@ export class Fighter {
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
     const interp=(a,b)=>a+(b-a)*alpha;
     const options = {
-      alpha, vy:this.vy, link:this.link, backward:this.walkBack,
+      alpha, vy:interp(this.prevVy,this.vy), link:this.link, backward:this.walkBack,
+      height:interp(this.prevY??this.y,this.y), takeoff:this.takeoff,
+      airDirection:this.jumpHx*this.facing, landing:Math.max(0,this.landing-1+alpha),
       walkBlend:interp(this.prevWalkBlend,this.walkBlend),
       walkDirection:interp(this.prevWalkDirection,this.walkDirection),
       walkPhase:interp(this.prevWalkPh,this.walkPh),

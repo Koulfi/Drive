@@ -94,10 +94,16 @@ body.immersive:not(.phone-portrait):is([data-scene=select],[data-scene=vs],[data
 body.immersive:not(.phone-portrait)[data-mode=rhythm][data-scene=mini] #touch {display:none}
 body.immersive:not(.phone-portrait)[data-scene=select] #mobile-expand {display:none}
 body.immersive:not(.phone-portrait)[data-scene=select] #mobile-toolbar button {font-size:10px;padding:4px 7px;min-height:28px}
+#mobile-toolbar #mobile-sound{display:grid;place-items:center;min-width:40px;padding:5px;color:#e5f7ff}
+#mobile-sound[data-sound=playing] .off,#mobile-sound:not([data-sound=playing]) .waves{display:none}
+#mobile-toolbar #mobile-sound[data-sound=blocked]{border-color:#ffcd77;color:#ffcd77}
+body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
+@media(max-width:445px){body.immersive.phone-portrait #mobile-toolbar{gap:3px}body.immersive.phone-portrait #mobile-toolbar button{min-width:0;font-size:10px;padding:5px 6px}}
+@media(max-width:365px){body.immersive.phone-portrait #mobile-expand{position:fixed;left:8px;top:calc(var(--safe-top) + 49px);min-height:29px;font-size:9px}}
 </style>
 </head>
 <body class="">
-<div id="mobile-toolbar"><button id="mobile-menu" aria-label="Revenir aux modes">≡ Modes</button><button id="mobile-expand">Plein écran ↗</button><button id="mobile-action">Action</button><button id="mobile-pause">Pause / OK</button></div><div id="rotate-hint" hidden>↻ En paysage, l’arène est plus grande</div>
+<div id="mobile-toolbar"><button id="mobile-menu" aria-label="Revenir aux modes">≡ Modes</button><button id="mobile-sound" aria-label="Activer le son"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 9q3 3 0 6M19 6q6 6 0 12"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button><button id="mobile-expand">Plein écran ↗</button><button id="mobile-action">Action</button><button id="mobile-pause">Pause / OK</button></div><div id="rotate-hint" hidden>↻ En paysage, l’arène est plus grande</div>
 <header><a class="brand" href="./">FURIE<span>’98</span><small>LE TOURNOI DES OMBRES</small></a><nav><button id="sound">Son : ON</button><button id="filter">Écran CRT</button><button id="fullscreen">Plein écran ↗</button></nav></header>
 <main><div class="eyebrow"><span class="live"></span> WORLD TOUR / ANIMATION RÉALISTE</div><div class="heading"><h1>Entre dans l’arène<span>.</span></h1><p>Choisis ton style. Trouve l’ouverture. Déchaîne ta furie.</p></div>
 <div class="arena-settings"><label>ARÈNE <select id="arena"><option value="-1">Tour du monde</option><option value="0">Sanctuaire de la lune</option><option value="1">Néon · Minuit</option><option value="2">Port des braises</option></select></label><label>MUSIQUE <input id="music-volume" aria-label="Volume de la musique" type="range" min="0" max="100" value="70"></label></div><div class="modes"><button data-mode="arcade"><b>01</b> Arcade <small>Vise le titre</small></button><button data-mode="versus"><b>02</b> Duel local <small>Défie un ami</small></button><button data-mode="training"><b>03</b> Entraînement <small>Maîtrise tes combos</small></button><button data-mode="team"><b>04</b> 2v2 · CPU <small>Deux héros, une équipe</small></button><button data-mode="teamlocal"><b>05</b> 2v2 · Local <small>Relais entre amis</small></button></div>

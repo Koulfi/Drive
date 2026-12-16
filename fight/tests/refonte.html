@@ -10,7 +10,7 @@ try{
   const M=new Match({chars:[ch,CHARS[0]],stage:stages.find(s=>s.id===ch.homeStage)||stages[0],audio,onEnd(){},viewWidth:485});M.training=true;M.phase='fight';M.f[0].meter=100;M.f[0].x=540;M.f[1].x=610;
   if(m.air){M.f[0].y=30;M.f[0].vy=3;}
   M.f[0].start(m,1,M);
-  for(let t=0;t<220;t++){M.update({},{});for(const f of M.f)if(!Number.isFinite(f.hp+f.x+f.y+f.meter))throw Error(ch.id+' / '+m.name);if(t===16||t===45){g.setTransform(canvas.width/485,0,0,canvas.width/485,0,0);M.draw(g,.5);}}
+  for(let t=0;t<220;t++){M.update({},{});for(const f of M.f)if(!Number.isFinite(f.hp+f.x+f.y+f.meter))throw Error(ch.id+' / '+m.name);if(t===16||t===45||(M.f[0].state==='attack'&&M.f[0].f===m.s+(m.gone||0)+2&&!M.frozen)){g.setTransform(canvas.width/485,0,0,canvas.width/485,0,0);M.draw(g,.5);}}
   moves++;
  }
  ok(moves===256,'256 techniques et furies simulées, effets dessinés sans erreur');

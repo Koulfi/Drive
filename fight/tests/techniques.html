@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Furie ’98 • Sauts et techniques</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ebeff9;background:#10131f;font:14px system-ui}
+main{width:min(1360px,100%);margin:auto}header{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:12px}
+a{color:#ffda8b;text-decoration:none;margin-right:8px;font-weight:650}button,select{font:inherit;color:inherit;background:#262c40;padding:9px 13px;border:1px solid #57617a;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{color:#111c29;background:#9be2fc}
+canvas{display:block;width:100%;margin:auto}footer{text-align:center;color:#b0bbd4;padding:8px}
+@media(max-width:850px){header{gap:4px;padding:6px}button,select{font-size:12px;padding:6px 7px}footer{font-size:12px}a{font-size:12px}}
+@media(orientation:landscape) and (max-height:600px){canvas{max-height:calc(100dvh - 75px);width:auto;max-width:100%}footer{padding:3px}}
+</style></head>
+<body><main><header><a href="../">‹ Jouer</a><select id="who" aria-label="Combattant"></select>
+<select id="action" aria-label="Technique"></select><button id="speed">Vitesse × 0,5</button>
+<button id="frames" aria-pressed="false">Décomposer</button><button id="effects" aria-pressed="true">Effets</button>
+</header><canvas width="1440" height="760"></canvas><footer id="status">Chargement…</footer></main>
+<script type="module">
+import {CHARS} from '../src/chars.js';
+import {matchArt,loadArt} from '../src/art.js';
+import {Match,FLOOR} from '../src/game.js';
+import {makeStages} from '../src/stages.js';
+import {drawTechnique} from '../src/spells.js';
+const $=id=>document.getElementById(id),who=$('who'),action=$('action'),out=$('status'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
+const stages=makeStages(),audio={play(){}},base=['temple','temple','rooftop','rooftop','temple','docks','rooftop','docks'];
+let ch,stage,move,match,f,frames=false,effects=true,rate=.5,tick=0,limit=60,last=0,acc=0,job=0,ready=false;
+for(const c of CHARS)who.add(new Option(c.name,c.id));
+who.value='akio';
+function reset(){
+ match=new Match({chars:[ch,CHARS[1]],stage,audio,onEnd(){},viewWidth:480});
+ f=match.f[0];match.f[1].hidden=true;match.f[1].x=f.x+206;
+ match.phase='fight';match.training=true;f.meter=100;tick=0;
+ if(move&&!move.air)f.start(move,1,match);
+}
+function advance(){
+ const jump=!move||move.air;
+ if(move?.air&&tick===12)f.start(move,1,match);
+ match.step(jump&&tick===0?{up:true,right:action.value!=='back',left:action.value==='back'}:{},{});
+ tick++;
+}
+function subject(cam,alpha,fx){
+ f.draw(g,cam,FLOOR,alpha);
+ if(fx)drawTechnique(g,f,cam,FLOOR,tick+alpha,alpha);
+ if(fx)for(const p of match.proj)match.drawProj(g,{...p,t:p.t+alpha,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*alpha,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*alpha},cam);
+ if(fx)for(const e of match.fx)match.drawFx(g,e,cam);
+}
+function contactSheet(){
+ reset();canvas.width=1600;canvas.height=1050;
+ const airborne=!move||move.air||move.type==='rise';
+ const span=move?.spin?move.s+move.dur[1]+move.r:limit-9;
+ for(let i=0;i<20;i++){
+  const time=span*i/19;
+  while(tick<Math.ceil(time))advance();
+  g.setTransform(1,0,0,1,(i%5)*320,Math.floor(i/5)*262);
+  g.save();g.beginPath();g.rect(0,0,320,262);g.clip();
+  g.fillStyle=(i+Math.floor(i/5))%2?'#253348':'#232e40';g.fillRect(0,0,320,262);
+  g.fillStyle='#d2dceb';g.font='14px monospace';g.fillText(time.toFixed(1),15,248);
+  const scale=airborne?1.12:2.08;
+  g.translate(move?.type==='proj'?94:156,226-FLOOR*scale);g.scale(scale,scale);
+  subject(f.x,time-tick+1,effects);
+  g.restore();
+ }
+}
+function begin(){
+ ready=true;reset();last=0;acc=0;
+ if(frames)contactSheet();else{canvas.width=1440;canvas.height=756;}
+ out.textContent=ch.name+'  ·  '+action.selectedOptions[0].text+'  ·  '+stage.name;
+}
+function choose(){
+ move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
+ limit=!move?54:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16;
+ begin();
+}
+async function load(){
+ const request=++job;ready=false;out.textContent='Chargement…';ch=CHARS[who.selectedIndex];
+ stage=stages.find(s=>s.id===(ch.homeStage||base[who.selectedIndex]))||stages[0];
+ action.replaceChildren(new Option('Saut avant','jump'),new Option('Saut arrière','back'));
+ [...ch.specials,ch.super,ch.super2].forEach((m,i)=>action.add(new Option((i>5?'Furie · ':'')+m.name,String(i))));
+ action.value=ch.id==='akio'?'1':'0';
+ await matchArt([ch.id],stage.id);if(request===job)choose();
+}
+function render(now){
+ requestAnimationFrame(render);if(!ready||frames)return;
+ if(last)acc+=Math.min(75,now-last)*.06*rate;last=now;
+ while(acc>=1){if(tick>=limit)reset();advance();acc--;}
+ const cam=488+Math.max(-46,Math.min(112,(f.x-540)*.54))-66;
+ g.setTransform(3.375,0,0,3.375,0,0);stage.draw(g,cam,tick+acc,canvas.width/3.375);
+ subject(cam,acc,effects);
+}
+await loadArt(true);await load();
+who.onchange=load;action.onchange=choose;
+$('speed').onclick=()=>{rate=rate===1?.25:rate===.25?.5:1;$('speed').textContent='Vitesse × '+String(rate).replace('.',',');};
+$('frames').onclick=()=>{frames=!frames;$('frames').setAttribute('aria-pressed',frames);if(ready)begin();};
+$('effects').onclick=()=>{effects=!effects;$('effects').setAttribute('aria-pressed',effects);if(ready&&frames)contactSheet();};
+requestAnimationFrame(render);
+</script></body></html>

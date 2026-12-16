@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Furie ’98 · Vérification du son</title>
+<style>
+ body{font:16px/1.5 system-ui;background:#0c1323;color:#cae1fa;max-width:42rem;margin:5vh auto;padding:1rem}
+ h1{color:white;font-size:1.55rem}a{color:#ffdc93}button{background:#193151;color:white;font:inherit;border:1px solid #536e9a;border-radius:.5rem;padding:.7rem;margin:0 .4rem .5rem 0}
+ button:disabled{opacity:.45}#check{background:#96e4ff;color:#081729;font-weight:bold}pre{white-space:pre-wrap;color:#adf1d5}
+</style>
+<a href="../">‹ Jouer</a><h1>Lecture et reprise du son</h1>
+<p>Ce test joue brièvement la musique du jeu, suspend le son, puis attend une deuxième pression pour le réactiver.</p>
+<button id="check">Tester la musique</button>
+<button id="lobby">Son</button><button id="phone">Son mobile</button>
+<pre aria-live="polite"></pre>
+<script type="module">
+import {Sound,bindSound} from '../src/audio.js';
+const $=id=>document.getElementById(id),button=$('check'),out=document.querySelector('pre');
+const sound=new Sound();
+bindSound(sound,$('lobby'),$('phone'));
+let pass=0;
+button.onclick=async()=>{
+ button.disabled=true;
+ try{
+  if(sound.muted)sound.toggleMute();
+  if(!sound.ready)sound.init();
+  sound.music(true,1);
+  const c=sound.ctx;
+  if(!c)throw Error('Web Audio indisponible');
+  const meter=c.createAnalyser();meter.fftSize=2048;sound.out.connect(meter);
+  const data=new Float32Array(meter.fftSize);
+  let peak=0;
+  for(let i=0;i<50&&peak<.01;i++){
+   await new Promise(resolve=>setTimeout(resolve,35));meter.getFloatTimeDomainData(data);
+   for(const v of data)peak=Math.max(peak,Math.abs(v));
+  }
+  sound.out.disconnect(meter);
+  if(!sound.ready||peak<.01)throw Error('Aucun signal détecté. Réessayer avec le bouton du son.');
+  out.textContent+='✓ '+(pass?'Reprise':'Lecture')+' · '+c.state+' · crête '+peak.toFixed(3)+'\n';
+  if(!pass){
+   await c.suspend();sound.sync();
+   if(sound.score.running)throw Error('Musique encore planifiée pendant la suspension');
+   out.textContent+='✓ Contexte suspendu et planification arrêtée\n';
+   pass++;button.textContent='Tester la reprise';
+  }else{
+   sound.music(false);
+   out.textContent+='✓ Fin du test';pass=0;button.textContent='Retester la musique';
+  }
+ }catch(e){sound.music(false);out.textContent+=e.message+'\n';}
+ finally{button.disabled=false;}
+};
+</script></html>

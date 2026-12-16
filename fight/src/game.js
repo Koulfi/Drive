@@ -1,3 +1,4 @@
+import { paperImpact } from './signatures.js';
 import { drawSpell, drawTechnique, thermalImpact } from './spells.js';
 import { drawImpact, drawDust, drawGuard } from './vfx.js';
 import { Fighter } from './fighter.js';
@@ -220,7 +221,7 @@ export class Match {
       def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs+(counter?2:0); def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
-    this.fx.push({type:'impact',effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
+    this.fx.push({type:'impact',paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
     if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     this.hitstop = Math.min(h.hitstop||5,h.fury?10:heavy?6:3);
@@ -261,6 +262,7 @@ export class Match {
     const reduced=document.body.classList.contains('reduced-fx');
     if(e.type==='dust'){if(!reduced)drawDust(ctx,e,cam,FLOOR);return;}
     if(e.type==='block'){drawGuard(ctx,e,cam,FLOOR);return;}
+    if(!reduced&&e.paper)paperImpact(ctx,e,cam,FLOOR);
     if(!reduced&&e.effect==='fire'&&thermalImpact(ctx,e,cam,FLOOR))return;
     if(!reduced)drawImpact(ctx,e,cam,FLOOR);
   }

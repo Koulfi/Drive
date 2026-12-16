@@ -68,6 +68,8 @@ Chaque épreuve conserve son record sur l'appareil. Les tests utilisent une sauv
 
 ## Mobile et plein écran
 
+Le haut-parleur de la barre mobile et le bouton du menu commandent le même son. Une icône ambrée indique que le navigateur attend un geste. Le jeu réessaie à la fin du toucher et au retour dans l’application. Si le combat est en pause, reprenez-le pour relancer la musique. Le mode muet reste actif après une interruption.
+
 - Sur écran tactile, sélectionner un mode ouvre une vue dédiée au jeu et tente d'activer le plein écran natif depuis le geste de l'utilisateur.
 - Si le navigateur refuse le plein écran natif, la vue immersive CSS conserve l'arène et les commandes à la taille du viewport disponible ; elle ne peut pas forcer la disparition des barres du navigateur.
 - En paysage immersif, le combat occupe toute la largeur et toute la hauteur ; les commandes transparentes se superposent à l'arène. En portrait, une zone inférieure est réservée aux commandes. Le ratio de l'image est conservé.
@@ -77,6 +79,8 @@ Chaque épreuve conserve son record sur l'appareil. Les tests utilisent une sauv
 - La case « Tactile » permet de forcer les commandes sur un appareil hybride ou de les tester avec une souris. Le mode rythmique dispose d'une disposition dédiée en portrait.
 
 ## Combattants et techniques
+
+Les sauts suivent la vitesse verticale et la hauteur du combattant, avec une flexion des jambes à la réception. Le pivot du bassin, le mouvement des épaules et le passage du talon en profondeur accompagnent les coups rotatifs. Les enchaînements reprennent la position des membres au moment où le coup précédent est interrompu. Maya lance désormais un dossier dont les feuilles se détachent en vol. Son piège prend la forme d’une horloge.
 
 La seconde série regroupe Nyx, Scarlet, Diya, Amina, Pixel, Ada, Verse, Skye, Morgan, Nora, Chiron et Bront. Skye, la cheerleader, combat au Stade des étoiles.
 
@@ -96,6 +100,9 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 - `node --experimental-default-type=module tests/combat.mjs` contrôle les profils et les transitions de pose.
 - `node --experimental-default-type=module tests/mobile.mjs` vérifie les formats de téléphone et de tablette.
 - `node --experimental-default-type=module tests/movement.mjs` vérifie le cycle des bras, les transitions, le retour en garde et le bouclier.
+- `node --experimental-default-type=module tests/flight.mjs` échantillonne les 256 techniques à deux puissances et contrôle les trois directions du saut.
+- `node --experimental-default-type=module tests/audio.mjs` simule refus, interruptions, reprise et mode muet. [Le test sonore](tests/audio.html) mesure le signal musical avant et après suspension du navigateur.
+- [Le studio des techniques](tests/techniques.html) présente les sauts, les spéciaux et les furies à trois vitesses ou sur une planche de vingt poses, avec et sans effets.
 - [Le décomposé des mouvements](tests/movement.html) permet de choisir un personnage et de revoir la marche et les coups à vitesse normale, à mi-vitesse ou au quart de la vitesse.
 - `tests/natural.html` contrôle le détourage, les 1 280 poses, les règles de combat et la variation visible des 27 décors.
 - `tests/refonte.html` et `tests/expansion.html` contrôlent les techniques, les relais et les défis.

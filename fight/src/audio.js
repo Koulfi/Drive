@@ -1,19 +1,65 @@
 import { Score } from './music.js';
 /** Bruitages et musique synthétisés (Web Audio), dans l'esprit des puces sonores d'arcade. */
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.musicOn = false; this.score = new Score(this); }
+  constructor() {
+    this.ctx=null; this.muted=false; this.musicOn=false; this.score=new Score(this);
+    this.track=0; this.onChange=()=>{}; this.requestedAt=0; this.offset=0;
+  }
+  get ready(){return this.ctx?.state==='running';}
 
-  init() {
-    if (this.ctx) { this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.out = this.ctx.createGain(); this.out.gain.value = 0.5; this.out.connect(this.ctx.destination);
-    const n = this.ctx.sampleRate, b = (this.noiseBuf = this.ctx.createBuffer(1, n, n)), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  // Keep the user's choice and the desired music independent of Web Audio's
+  // lifecycle. A phone may interrupt, suspend or discard the graph at any time.
+  sync(){
+    if(this.ready&&this.musicOn&&!this.muted){
+      if(!this.score.running){
+        const position=this.offset+Math.max(0,performance.now()-this.requestedAt)/1000;
+        this.score.start(this.track,position<.04?0:position);
+      }
+    }else if(this.score.running)this.score.stop();
+    this.onChange();
   }
 
-  toggleMute() { this.muted = !this.muted; if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.5; return this.muted; }
+  init(gesture=true){
+    if(this.muted||(!gesture&&!this.ctx))return;
+    if(this.ready){this.sync();return;}
+    try{
+      // This must happen synchronously in the input handler, before requesting
+      // fullscreen, loading art or waiting for the next animation frame.
+      if(gesture){
+        try{if(globalThis.navigator?.audioSession)navigator.audioSession.type='playback';}catch{}
+      }
+      if(!this.ctx||this.ctx.state==='closed'){
+        const AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC){this.onChange();return;}
+        this.score.stop();
+        const c=new AC(),out=c.createGain();out.gain.value=.5;out.connect(c.destination);
+        const noise=c.createBuffer(1,c.sampleRate,c.sampleRate),d=noise.getChannelData(0);
+        for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        this.out=out;this.noiseBuf=noise;this.ctx=c;
+        c.onstatechange=()=>{if(c===this.ctx)this.sync();};
+      }
+      const c=this.ctx;
+      // Do not await resume. A pending promise from an earlier, disallowed
+      // pointer event must never prevent the next touchend from trying again.
+      const resumed=c.state==='running'?null:c.resume();
+      if(gesture){
+        const priming=c.createBufferSource();
+        priming.buffer=c.createBuffer(1,1,c.sampleRate);priming.connect(this.out);
+        priming.onended=()=>priming.disconnect();priming.start(0);
+      }
+      const refresh=()=>{if(c===this.ctx)this.sync();};
+      if(resumed)resumed.then(refresh,refresh);
+      this.sync();
+    }catch{this.onChange();}
+  }
+
+  toggleMute(){
+    this.muted=!this.muted;
+    if(this.out)this.out.gain.value=this.muted?0:.5;
+    if(!this.muted)this.init();
+    this.sync();
+    return this.muted;
+  }
 
   tone(type, f0, f1, dur, vol, at = 0) {
     const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
@@ -31,7 +77,7 @@ export class Sound {
   }
 
   play(name) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ready || this.muted) return;
     const T = (...a) => this.tone(...a), N = (...a) => this.noise(...a);
     switch (name) {
       case 'hitL': N('bandpass', 1400, 0.07, 0.5); T('sine', 200, 70, 0.08, 0.5); break;
@@ -60,9 +106,47 @@ export class Sound {
 
   /** Original themes selected by arena; the score owns its complete audio graph. */
   music(on, stage = 0, offset = 0) {
-    if (!this.ctx) return;
-    if (on === this.musicOn && (!on || stage === this.track)) return;
-    this.musicOn = on; this.track = stage;
-    if (on) this.score.start(stage, offset); else this.score.stop();
+    if(on===this.musicOn&&(!on||stage===this.track)){this.sync();return;}
+    this.score.stop();
+    this.musicOn=on;this.track=stage;this.offset=offset;this.requestedAt=performance.now();
+    this.score.select(stage);
+    this.sync();
   }
+}
+
+/** Gesture recovery is shared by the lobby and the immersive toolbar. */
+export function bindSound(audio,desktop,mobile){
+  const buttons=[desktop,mobile];
+  let confirmSound=false;
+  audio.onChange=()=>{
+    const active=audio.ready&&!audio.muted;
+    if(active&&confirmSound){confirmSound=false;audio.play('ok');}
+    const label=audio.muted?'Son : OFF':active?'Son : ON':'Activer le son';
+    desktop.textContent=label;
+    for(const button of buttons){
+      button.setAttribute('aria-pressed',String(active));
+      button.dataset.sound=audio.muted?'muted':active?'playing':'blocked';
+    }
+    mobile.setAttribute('aria-label',active?'Couper le son':'Activer le son');
+    mobile.title=mobile.getAttribute('aria-label');
+  };
+  const toggle=()=>{
+    confirmSound=!audio.ready||audio.muted;
+    if(audio.ready||audio.muted)audio.toggleMute();else audio.init();
+  };
+  const gesture=e=>{
+    if(audio.ready||audio.muted||buttons.some(b=>b.contains(e.target)))return;
+    if(e.type==='keydown'&&(e.repeat||e.code==='F2'))return;
+    if(e.type==='pointerdown'&&e.pointerType==='touch')return;
+    audio.init();
+  };
+  for(const name of ['pointerdown','pointerup','touchend','click','keydown']){
+    window.addEventListener(name,gesture,{capture:true,passive:true});
+  }
+  for(const b of buttons)b.onclick=toggle;
+  const recover=()=>{if(!document.hidden&&!audio.ready)audio.init(false);};
+  window.addEventListener('pageshow',recover);
+  window.addEventListener('focus',recover);
+  document.addEventListener('visibilitychange',recover);
+  audio.onChange();
 }

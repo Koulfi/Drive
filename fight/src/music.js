@@ -7,9 +7,10 @@ const THEMES=[
 ];
 export class Score {
  constructor(sound) { this.sound=sound; this.nodes=new Set(); this.intensity=0; this.volume=.7; }
+ select(index){this.theme=THEMES[index%THEMES.length];this.step=60/this.theme.bpm/4;}
  start(index=0,offset=0) {
   this.stop(); const c=this.sound.ctx; if(!c) return;
-  this.c=c; this.theme=THEMES[index%3]; this.step=60/this.theme.bpm/4;
+  this.c=c;this.select(index);
   this.bus=c.createGain(); this.bus.gain.value=this.volume*.8;
   const comp=c.createDynamicsCompressor(); comp.threshold.value=-16;comp.ratio.value=4;
   this.bus.connect(comp).connect(this.sound.out);
@@ -28,9 +29,9 @@ export class Score {
   for(const n of this.links||[]) n.disconnect();this.links=[];
  }
  osc(type,n,t,dur,volume,{cut=5000,pan=0,attack=.005,release=.14,delay=false,detune=0}={}) {
-  const c=this.c,o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter(),p=c.createStereoPanner();
+  const c=this.c,o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter(),p=c.createStereoPanner?.()||c.createGain();
   o.type=type;o.frequency.value=hz(n);o.detune.value=detune;f.type='lowpass';f.frequency.setValueAtTime(cut,t);f.frequency.exponentialRampToValueAtTime(Math.max(180,cut*.3),t+dur+release);
-  p.pan.value=pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.exponentialRampToValueAtTime(Math.max(.001,volume*.55),t+dur);g.gain.exponentialRampToValueAtTime(.0001,t+dur+release);
+  if(p.pan)p.pan.value=pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack);g.gain.exponentialRampToValueAtTime(Math.max(.001,volume*.55),t+dur);g.gain.exponentialRampToValueAtTime(.0001,t+dur+release);
   o.connect(f).connect(g).connect(p).connect(this.bus);if(delay) p.connect(this.delay);
   this.nodes.add(o);o.onended=()=>{this.nodes.delete(o);o.disconnect();f.disconnect();g.disconnect();p.disconnect();};o.start(t);o.stop(t+dur+release+.02);
  }
@@ -39,9 +40,9 @@ export class Score {
   if(kind==='kick') {
    const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.6*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g).connect(this.bus);o.start(t);o.stop(t+.3);this.nodes.add(o);o.onended=()=>{this.nodes.delete(o);o.disconnect();g.disconnect();};return;
   }
-  const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter(),p=c.createStereoPanner();s.buffer=this.sound.noiseBuf;
+  const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter(),p=c.createStereoPanner?.()||c.createGain();s.buffer=this.sound.noiseBuf;
   const sn=kind==='snare',cr=kind==='crash'; const duration=sn?.17:cr?.7:.045;
-  f.type=sn?'bandpass':'highpass';f.frequency.value=sn?1900:cr?4800:7800;f.Q.value=sn?.7:.5;p.pan.value=sn?-.1:.35;
+  f.type=sn?'bandpass':'highpass';f.frequency.value=sn?1900:cr?4800:7800;f.Q.value=sn?.7:.5;if(p.pan)p.pan.value=sn?-.1:.35;
   g.gain.setValueAtTime((sn?.3:cr?.13:.09)*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
   s.connect(f).connect(g).connect(p).connect(this.bus);s.start(t,.1);s.stop(t+duration+.01);this.nodes.add(s);s.onended=()=>{this.nodes.delete(s);s.disconnect();f.disconnect();g.disconnect();p.disconnect();};
   if(sn) this.osc('triangle',50,t,.035,.15*v,{cut:1800,release:.08});

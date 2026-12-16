@@ -1,4 +1,5 @@
-import {guardAt,keepBody,normalKind,releaseAt,splitGuard,strikeAt} from './guard.js';
+import {guardAt,keepBody,normalKind,splitGuard} from './guard.js';
+import {flightAt,techniqueAt} from './technique-motion.js';
 /** Fighting shuffle. Stride and contact are in world units, independent of display Hz. */
 const tau=2*Math.PI;
 const ease=u=>u*u*(3-2*u);
@@ -22,7 +23,24 @@ export function kneeAt(hip,foot,upper,lower,bend=1){
 }
 // Split the standing pose once at the gap between the boots, following the silhouette
 // up to the hips. Overlapping joint regions let rigid segments pivot without cracks.
-export function makeRig(frame,id,strike){
+// Measured waist anchors in the rear view. Project the articulated legs
+// under this view as the shoulders turn away from the camera.
+const rearAnchors={akio:[.52,.47,.74],elise:[.48,.46,.83],pip:[.53,.47,.79],riley:[.43,.5,.84],
+ lyra:[.52,.48,.8],nyx:[.46,.46,.82],diya:[.49,.47,.74],skye:[.46,.47,.82]};
+function rearView(frame,id){
+ const anchor=rearAnchors[id];if(!anchor||!frame)return null;
+ const {c,w,h}=frame,x=w*anchor[0],y=h*anchor[1];
+ const copy=document.createElement('canvas');copy.width=w;copy.height=Math.ceil(y);
+ const g=copy.getContext('2d',{willReadFrequently:true});
+ // Taper at the belt so the photographed thigh never sticks out behind
+ // the rotating leg. The shoulders and hair stay at full width.
+ g.beginPath();g.moveTo(0,0);g.lineTo(w,0);g.lineTo(w,y*.72);
+ g.lineTo(x+.13*h,y*.86);g.lineTo(x+.1*h,y);g.lineTo(x-.12*h,y);
+ g.lineTo(x-.17*h,y*.8);g.lineTo(0,y*.76);g.closePath();g.clip();
+ g.drawImage(c,0,0);const tile=g.getImageData(0,0,w,copy.height);keepBody(tile);g.putImageData(tile,0,0);
+ return {copy,x,y,width:anchor[2]};
+}
+export function makeRig(frame,id,strike,rear){
  const {w,h,c}=frame,horse=id==='chiron',count=horse?4:2;
  if(w<12||h<24)return null;
  const data=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
@@ -101,7 +119,7 @@ export function makeRig(frame,id,strike){
    thigh:part(i,hipY,kneeY,h*.065,hip,knee),shin:part(i,kneeY,ankleY,h*.047,knee,ankle),shoe:part(i,ankleY,h,h*.032,ankle)});
  }
  const body=part(-1,0,hipY,h*.009);
- return {legs,body,cape,arms:splitGuard(frame,body,id,strike),horse};
+ return {legs,body,cape,arms:splitGuard(frame,body,id,strike),back:rearView(rear,id),horse};
 }
 function paint(g,part,pivot,pos,rotation=0,axis=0,projection=1){
  g.save();g.translate(pos.x,pos.y);g.rotate(rotation);
@@ -114,11 +132,18 @@ const endpoint=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r});
 function drawGuard(g,rig,centre,torso,motion,scale){
  const {arms,body}=rig;
  g.save();g.translate(torso.x,torso.y);g.rotate(motion.lean);g.translate(-centre.x,-centre.y);
+ if(rig.back&&motion.back){
+  const {copy,x,y,width}=rig.back,ratio=centre.y/y;
+  g.translate(centre.x,centre.y);g.rotate(motion.twist);
+  g.scale(-ratio*width*motion.profile,ratio*.97);g.drawImage(copy,-x,-y);
+  g.restore();return;
+ }
+ if(motion.profile!==1){g.translate(centre.x,0);g.scale(motion.profile,1);g.translate(-centre.x,0);}
  if(arms){
   const {shoulder,far,hand,upper,fore,armLength,foreLength}=arms;
   const a=angle(shoulder,far),b=angle(far,hand),u=motion.punch;
-  const lift=mix(a+motion.shoulder,-.02-motion.lean,u);
-  const reach=mix(b+motion.wrist,-.09-motion.lean,u);
+  const lift=mix(a+motion.shoulder,-.02-motion.lean+motion.aim*.91,u);
+  const reach=mix(b+motion.wrist,-.09-motion.lean+motion.aim,u);
   const sleeve=mix(length(shoulder,far),armLength,u);
   const cuff=mix(Math.max(.69*foreLength,length(far,hand)+2.25/scale),foreLength,u);
   const elbow=endpoint(shoulder,lift,sleeve),zero={x:0,y:0};
@@ -131,48 +156,108 @@ function drawGuard(g,rig,centre,torso,motion,scale){
 }
 export function drawFootwork(g,frame,ch,o,pose){
  const attacking=o.state==='attack',kind=attacking&&normalKind(o.move);
- const f=Math.max(0,(o.frame||0)+(o.alpha||0));
- const comingFromHit=attacking&&o.link&&f<Math.min(4,o.move.s*.55);
- if(attacking&&(o.phase===2||(!kind&&pose!==0&&!comingFromHit)))return false;
+ const move=techniqueAt(o);
+ if(attacking&&!move&&pose!==0)return false;
  if(ch.id==='chiron'&&(kind==='hk'||kind==='lk'))return false;
  const rig=frame.rig;if(!rig)return false;
  const {legs,horse}=rig,{h,w,scale}=frame;
- const phase=o.walkPhase??0,t=(o.time||0)+(o.alpha||0);
- const walking=o.walkBlend??(o.state==='walk'?1:0),weight=ease(Math.max(0,Math.min(1,walking)));
+ const air=flightAt(o);
+ const advance=move?.run||0;
+ const phase=(o.walkPhase??0)+(move?.steps||0)/strideFor(ch),t=(o.time||0)+(o.alpha||0);
+ const walking=o.walkBlend??(o.state==='walk'?1:0);
+ const weight=ease(Math.max(0,Math.min(1,walking)));
  const stride=strideFor(ch)/(ch.scale*scale);
- const move=kind?strikeAt(o.move,f,o.link):comingFromHit?releaseAt(o.link,f,o.move.s):null;
  const motion=guardAt(phase,t,weight,o.backward,move,o.walkDirection);
+ const spin=move?.spin||0,turn=move?.turn||0,across=Math.cos(turn),depth=Math.sin(turn);
+ motion.dx+=(move?.dx||0)+air.direction*air.air*1.1;
+ motion.sink+=air.compress+(move?.sink||0);
+ motion.lean+=air.pitch+(move?.lean||0);
+ motion.near+=air.guard+(move?.guard||0);
+ motion.shoulder+=.4*air.load-.41*air.tuck+.24*air.land+(move?.shoulder||0);
+ motion.wrist+=.33*air.air-.32*air.land+(move?.wrist||0);
+ motion.aim=move?.aim||0;
+ // Shoulders lead the pelvis slightly. Pass through a narrower profile on
+ // both sides without dissolving one silhouette into another.
+ const shoulders=turn+.24*spin;
+ motion.profile=1-.23*spin*Math.sin(shoulders)**2;
+ motion.back=spin>.5&&Math.cos(shoulders)<-.08;motion.twist=-.09*depth;
  const {dx,sink,lean}=motion;
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
  const ratio=2*ch.scale*scale;
  g.save();g.scale(ratio,ratio);g.translate(frame.offset,-h);
  if(rig.cape)paint(g,rig.cape,centre,torso,lean*.54+.063*weight*Math.sin(phase*tau-.8)+.018*Math.sin(t*.09));
- for(const [i,leg] of legs.entries()){
+ // Crossing the camera plane changes which leg occludes the other.
+ const order=spin&&depth<0?[1,0]:null;
+ for(let layer=0;layer<legs.length;layer++){
+  const i=order?order[layer]:layer,leg=legs[i];
   const {hip,knee,ankle,upper,lower,bend}=leg;
   const step=stepAt(phase+(horse?[0,.5,.75,.25][i]:i*.5),stride);
   const pivot={x:hip.x+dx/scale,y:hip.y+sink/scale+(hip.x-centre.x)*lean};
+  if(spin)pivot.x=mix(pivot.x,torso.x+(hip.x-centre.x)*across,spin);
   const inward=horse?0:(i===0?1:-1)*stride*.071;
-  let foot={x:ankle.x+(step.x+inward)*weight,y:ankle.y-weight*step.lift*(horse?2.45:3.1)/scale};
+  const stepWeight=Math.max(weight,advance);
+  let foot={x:ankle.x+(step.x+inward)*stepWeight,y:ankle.y-stepWeight*step.lift*(horse?2.45:3.1+advance*3)/scale};
+  if(spin&&i===0)foot.x=mix(foot.x,centre.x-(3+across*3)/scale,spin);
+  if(move?.down&&o.move?.pose?.[1]==='slide'&&i===0)foot.x-=move.chamber*10/scale;
   const fold=kneeAt(pivot,foot,upper,lower,bend),fwd=i===legs.length-1;
   const guide={x:knee.x+(foot.x-ankle.x)*.51+(pivot.x-hip.x)*.49,
                y:knee.y+(foot.y-ankle.y)*.5+(pivot.y-hip.y)*.5};
   const flex=horse?.4:fwd?.56:bend<0?.12:.35;
   let mid={x:mix(guide.x,fold.x,flex)+step.lift*weight*.6/scale,y:mix(guide.y,fold.y,flex)};
-  let toe=step.lift*weight*(o.backward?-.08:.085);
-  if(fwd&&move?.chamber>0){
+  let toe=step.lift*weight*(o.backward?-.08:.085)+.16*depth*spin;
+  // Compress against the planted ankle, then free the two knees at
+  // different rates. The rear heel comes up behind the pelvis at the apex.
+  const compression=Math.min(1,air.compress/7+(move?.sink||0)/12);
+  if(compression>0&&!horse){
+   const bendKnee=kneeAt(pivot,foot,upper,lower,fwd?1:bend);
+   mid.x=mix(mid.x,bendKnee.x,compression*.72);mid.y=mix(mid.y,bendKnee.y,compression*.72);
+  }
+  if(air.air){
+   const lead=horse?i>=2:fwd;
+   const a=lead?.79-1.11*air.tuck:1.75-.61*air.tuck;
+   const b=lead?1.54+.65*air.tuck:1.91+.89*air.tuck;
+   const u=air.air*(horse?.63:1);
+   const floating=endpoint(pivot,a-air.direction*.13,upper);
+   const boot=endpoint(floating,b-air.direction*.075,lower);
+   mid.x=mix(mid.x,floating.x,u);mid.y=mix(mid.y,floating.y,u);
+   foot.x=mix(foot.x,boot.x,u);foot.y=mix(foot.y,boot.y,u);
+   toe+=u*(lead?.52:.94);
+  }
+  if(horse&&i>=2&&move?.chamber>0){
+   // The two front hooves rise from the chest. Keep the rear pair bearing
+   // weight and let the far carpus fold under the leading leg.
+   const lift=move.chamber,reach=move.extension*(fwd?1:.44);
+   const upperEnd=endpoint(pivot,-.06-.48*reach,upper);
+   const lowerEnd=endpoint(upperEnd,1.94-2.28*reach,lower);
+   mid.x=mix(mid.x,upperEnd.x,lift);mid.y=mix(mid.y,upperEnd.y,lift);
+   foot.x=mix(foot.x,lowerEnd.x,lift);foot.y=mix(foot.y,lowerEnd.y,lift);
+   toe=mix(toe,.35-1.6*reach,lift);
+  }else if(fwd&&move?.chamber>0){
    // Fold at the knee, extend from the hip, then recover in the opposite order.
    // The support leg remains solved against its original ground contact.
    const {chamber,extension,high}=move;
    const thigh=mix(angle(pivot,mid),-.19-.31*high,chamber)+.11*extension;
    const calf=mix(angle(mid,foot),1.88,chamber);
-   const shin=mix(calf,.16-.57*high,extension);
+   const shin=mix(calf,.16-.57*high+move.down,extension);
    mid=endpoint(pivot,thigh,mix(length(pivot,mid),upper,chamber));
    foot=endpoint(mid,shin,mix(length(mid,foot),lower,chamber));
-   toe+=.77*chamber-1.82*extension;
+   toe=mix(toe,.77,chamber)-(1.82-move.down)*extension;
+   if(spin){
+    // Project the hip, knee and heel from a circular sweep in depth.
+    // Foreshortening is applied independently to each bone.
+    const kneeX=pivot.x+upper*(.94*across+.13*depth),kneeY=pivot.y+upper*(-.23+.24*depth);
+    mid.x=mix(mid.x,kneeX,spin);mid.y=mix(mid.y,kneeY,spin);
+    foot.x=mix(foot.x,kneeX+lower*(.96*across-.21*depth),spin);
+    foot.y=mix(foot.y,kneeY+lower*(-.2*across+.42*depth+.09),spin);
+    toe=mix(toe,-1.03*across+.33*depth,spin);
+   }
   }
   const shinAngle=angle(knee,ankle),thighAngle=angle(hip,knee);
   paint(g,leg.shin,knee,mid,angle(mid,foot)-shinAngle,shinAngle,length(mid,foot)/lower);
-  paint(g,leg.shoe,ankle,foot,toe);
+  if(spin&&fwd&&across<0){
+   g.save();g.translate(foot.x,foot.y);g.scale(-1,1);
+   paint(g,leg.shoe,ankle,{x:0,y:0},-toe);g.restore();
+  }else paint(g,leg.shoe,ankle,foot,toe);
   paint(g,leg.thigh,hip,pivot,angle(pivot,mid)-thighAngle,thighAngle,length(pivot,mid)/upper);
  }
  drawGuard(g,rig,centre,torso,motion,scale);
