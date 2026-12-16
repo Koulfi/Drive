@@ -1,4 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Furie — vérifications</title><style>body{background:#12121c;color:#d9eed4;font:14px monospace;padding:24px}canvas{width:120px;background:#282535;margin:4px}</style><h1>Vérifications</h1><pre id="results">En cours…</pre><div id="gallery"></div><script type="module">
+import {VocalBank} from '../src/voices.js';
 import {Match} from '../src/game.js';
 import {CHARS} from '../src/chars.js';
 import {CPU} from '../src/ai.js';
@@ -20,14 +21,31 @@ try {
  for(let i=0;i<500;i++)M.update({},{guard:true});
  assert(M.timer===timer&&M.f[0].hp===M.f[0].ch.hp&&M.f[0].meter===100,'Entraînement : chrono, récupération et furie');
  assert(M.f[1].x===x&&M.f[1].holdBack,'Garde du mannequin sans déplacement');
- for(let theme=0;theme<3;theme++) {
-  const c=new OfflineAudioContext(2,60*22050,22050),noise=c.createBuffer(1,22050,22050);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const voiceContext=new OfflineAudioContext(2,24000,24000),voiceBus=voiceContext.createGain();
+ voiceBus.gain.value=.5;voiceBus.connect(voiceContext.destination);
+ const bank=new VocalBank();
+ bank.play(voiceContext,voiceBus,'bront','fury',-1);
+ bank.play(voiceContext,voiceBus,'ada','hurt',1);
+ const duet=await voiceContext.startRendering();
+ for(const side of [0,1]){
+  const values=duet.getChannelData(side);
+  const peak=values.reduce((p,v)=>Math.max(p,Math.abs(v)),0);
+  assert(peak>.02&&peak<1,'Voix en stéréo, canal '+(side+1)+' · crête '+peak.toFixed(3));
+ }
+ const heard=new Set();
+ for(let theme=0;theme<27;theme++) {
+  const probe=new Score({});probe.select(theme);
+  if(heard.has(probe.theme))continue;
+  heard.add(probe.theme);
+  const frames=Math.ceil((512*probe.step+1)*22050);
+  const c=new OfflineAudioContext(2,frames,22050),noise=c.createBuffer(1,22050,22050);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const outGain=c.createGain();outGain.gain.value=.5;outGain.connect(c.destination);
   const score=new Score({ctx:c,out:outGain,noiseBuf:noise});score.start(theme);clearInterval(score.timer);
   for(let i=score.index;i<512;i++)score.tick(i,.08+i*score.step);
   const rendered=await c.startRendering();let energy=0,peak=0;for(const sample of rendered.getChannelData(0)){if(!Number.isFinite(sample))throw new Error('Invalid audio');energy+=sample*sample;peak=Math.max(peak,Math.abs(sample));}
   assert(energy>1&&peak<1,score.theme.title+' : 32 mesures rendues, signal valide, crête '+peak.toFixed(3));score.stop();
  }
+ assert(heard.size===9,'Les 27 arènes couvrent les 9 thèmes');
  out.textContent+='\nTOUS LES CONTRÔLES SONT PASSÉS';
 } catch(e){out.textContent+='\nÉCHEC : '+e.stack;console.error(e);}
 </script>

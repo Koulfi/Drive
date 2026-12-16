@@ -38,18 +38,11 @@
   [data-k=ok] { left: 50%; bottom: 6px; margin-left: -30px; width: 60px; height: 28px; border-radius: 14px; font-size: 11px; background: rgba(255,255,255,0.13); }
 
 html,body { min-height:100%; height:auto; overflow:auto; touch-action:manipulation; }
-body { display:block; color:#ececf6; font:14px system-ui,sans-serif; background:radial-gradient(ellipse at 50% 35%,#251935 0,#0d0e16 52%,#080910 100%); }
-* { box-sizing:border-box; } button { cursor:pointer; font:inherit; color:inherit; border:1px solid #34313e; background:#191823; border-radius:6px; padding:10px 15px; } button:hover { border-color:#f5bc63; background:#302333; } button:focus-visible,summary:focus-visible { outline:2px solid #f5bc63; outline-offset:4px; }
-header { max-width:1100px; margin:auto; padding:22px 28px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #ffffff10; } .brand { color:white; text-decoration:none; font-size:26px; font-style:italic; font-weight:950; letter-spacing:-2px; } .brand>span,h1>span { color:#ffb75f; } .brand small { display:block; letter-spacing:2px; font:8px system-ui; margin-top:3px; } nav { display:flex; gap:8px; } nav button { font-size:11px; background:transparent; padding:8px 11px; }
-main { max-width:1000px; padding:28px 24px 12px; margin:auto; } .eyebrow { color:#b5a5bf; font:10px monospace; letter-spacing:2px; } .live { display:inline-block; width:6px; height:6px; background:#d1ff9d; border-radius:50%; margin-right:6px; box-shadow:0 0 12px #a5f563; } .heading { display:flex; align-items:baseline; justify-content:space-between; gap:16px; } h1 { font-size:32px; letter-spacing:-1px; margin:12px 0 20px; } .heading p { color:#9693a6; font-size:12px; }
-.modes { display:flex; gap:10px; margin-bottom:18px; } .modes button { flex:1; text-align:left; font-weight:700; padding:13px 15px; } .modes b { color:#ffb75f; margin-right:10px; font:11px monospace; } .modes small { display:block; font-size:10px; font-weight:400; color:#9b94ab; margin:5px 0 0 28px; }
-#screen { margin:auto; max-width:100%; border:1px solid #60506c; border-radius:5px; overflow:hidden; box-shadow:0 15px 70px #0009,0 0 55px #8143a51c; } canvas { cursor:pointer; } .below { max-width:100%; display:flex; justify-content:space-between; gap:12px; padding:12px 0; color:#a59aad; font:9px monospace; letter-spacing:.8px; } .tag { color:#b4d896; white-space:nowrap; } details { margin-top:8px; border-top:1px solid #ffffff14; padding:14px 0; } summary { cursor:pointer; font-size:12px; } summary span { color:#726c81; float:right; font-size:10px; } .guide { display:flex; gap:30px; color:#a7a1b5; font-size:12px; line-height:1.9; } .guide p { flex:1; } .guide b { color:#edc693; font:10px monospace; letter-spacing:1px; } footer { color:#656174; font-size:10px; padding:12px 0; } footer span { float:right; font:8px monospace; } #training-tools { text-align:center; margin:6px; } #training-tools button { font-size:11px; }
-#touch { touch-action:none; } #stickzone { top:55%; } .btn { touch-action:none; }
-@media(max-width:700px) { header { padding:14px 16px; } main { padding:18px 16px; } h1 { font-size:25px; margin:10px 0 14px; } .heading p,.tag,footer span { display:none; } .modes { gap:6px; } .modes button { padding:10px 8px; font-size:11px; } .modes b { margin-right:4px; } .modes small { display:none; } .guide { display:block; } nav button { font-size:10px; padding:7px; } body.touch { padding-bottom:170px; } body.touch #touch { position:relative; z-index:3; } .below { font-size:8px; } }
-@media(prefers-reduced-motion:reduce) { * { animation:none !important; } }
-.arena-settings {display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}.arena-settings label {font:9px monospace;letter-spacing:1px;color:#a89bb4;display:flex;align-items:center;gap:10px} select {font:11px system-ui;color:#e5dbe9;background:#191823;border:1px solid #494052;padding:7px;border-radius:4px} input[type=range] {width:86px;accent-color:#f5bc63} #now-playing {font:9px monospace;color:#c5a676;margin-top:12px;letter-spacing:1px;min-height:11px} #screen {width:100%} @media(max-width:450px){.arena-settings label {gap:5px;font-size:8px} select{font-size:10px;max-width:170px} input[type=range]{width:60px}}
-.modes{flex-wrap:wrap}.modes button{min-width:135px}.challenge-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.challenge-bar>span{color:#c1a8cf;font:9px monospace;letter-spacing:1px;margin-right:4px}.challenge-bar button{font-size:11px;padding:8px 12px;background:#1a1928}.options-row{display:flex;gap:16px;margin-bottom:14px}.options-row label{color:#a89bb4;font-size:10px;display:flex;gap:8px;align-items:center}#team-tools,#mini-tools{text-align:center;margin:10px 0}#team-tools button,#mini-tools button{font-size:11px}#team-tools span{display:block;color:#a49aac;font-size:10px;margin-top:8px}[data-k=tag]{left:165px;bottom:40px;width:62px;height:34px;border-radius:20px;background:#694589;display:none}body[data-mode=team] [data-k=tag],body[data-mode=teamlocal] [data-k=tag]{display:flex}@media(max-width:700px){.modes button{min-width:29%;font-size:10px}.challenge-bar{gap:5px}.challenge-bar button{font-size:10px;padding:7px}.challenge-bar>span{width:100%;margin-bottom:3px}}
-
+*{box-sizing:border-box}body{display:block;color:#f8f6f2;font:14px Inter,system-ui,sans-serif}
+button,select{cursor:pointer;font:inherit;color:inherit}button{padding:10px 15px;border:1px solid #ffffff3d;background:#131822;border-radius:6px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffbc80;outline-offset:3px}
+#touch,.btn {touch-action:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 :root {--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--game-vh:100dvh;--game-vw:100vw}
 #mobile-toolbar {display:none} #rotate-hint[hidden] {display:none!important}
 body.touch:not(.immersive) #touch {display:none}body.touch:not(.immersive){padding-bottom:0}
@@ -101,23 +94,96 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
 @media(max-width:445px){body.immersive.phone-portrait #mobile-toolbar{gap:3px}body.immersive.phone-portrait #mobile-toolbar button{min-width:0;font-size:10px;padding:5px 6px}}
 @media(max-width:365px){body.immersive.phone-portrait #mobile-expand{position:fixed;left:8px;top:calc(var(--safe-top) + 49px);min-height:29px;font-size:9px}}
 </style>
+<link rel="stylesheet" href="./src/menu.css">
 </head>
-<body class="">
+<body class="lobby" data-scene="title">
 <div id="mobile-toolbar"><button id="mobile-menu" aria-label="Revenir aux modes">≡ Modes</button><button id="mobile-sound" aria-label="Activer le son"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 9q3 3 0 6M19 6q6 6 0 12"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button><button id="mobile-expand">Plein écran ↗</button><button id="mobile-action">Action</button><button id="mobile-pause">Pause / OK</button></div><div id="rotate-hint" hidden>↻ En paysage, l’arène est plus grande</div>
-<header><a class="brand" href="./">FURIE<span>’98</span><small>LE TOURNOI DES OMBRES</small></a><nav><button id="sound">Son : ON</button><button id="filter">Écran CRT</button><button id="fullscreen">Plein écran ↗</button></nav></header>
-<main><div class="eyebrow"><span class="live"></span> WORLD TOUR / ANIMATION RÉALISTE</div><div class="heading"><h1>Entre dans l’arène<span>.</span></h1><p>Choisis ton style. Trouve l’ouverture. Déchaîne ta furie.</p></div>
-<div class="arena-settings"><label>ARÈNE <select id="arena"><option value="-1">Tour du monde</option><option value="0">Sanctuaire de la lune</option><option value="1">Néon · Minuit</option><option value="2">Port des braises</option></select></label><label>MUSIQUE <input id="music-volume" aria-label="Volume de la musique" type="range" min="0" max="100" value="70"></label></div><div class="modes"><button data-mode="arcade"><b>01</b> Arcade <small>Vise le titre</small></button><button data-mode="versus"><b>02</b> Duel local <small>Défie un ami</small></button><button data-mode="training"><b>03</b> Entraînement <small>Maîtrise tes combos</small></button><button data-mode="team"><b>04</b> 2v2 · CPU <small>Deux héros, une équipe</small></button><button data-mode="teamlocal"><b>05</b> 2v2 · Local <small>Relais entre amis</small></button></div>
-<div class="challenge-bar"><span>LES DÉFIS</span><button data-mode="targets">Casse express</button><button data-mode="dodge">Zone d’esquive</button><button data-mode="rhythm">Studio rythme</button></div><div class="options-row"><label>Difficulté <select id="difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><label>Tactile <input id="touch-toggle" type="checkbox" aria-label="Commandes tactiles"></label><label>Effets <select id="fx-quality"><option value="full">Complets</option><option value="reduced">Réduits</option></select></label></div><div id="screen"><canvas id="view" width="640" height="448"></canvas><div id="crt"></div></div>
-<div id="now-playing" aria-live="polite"></div><div class="below"><span id="status"></span><span class="tag">ILLUSTRATED • 60 FPS</span></div>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M8 6h8c3 0 4 1 5 5l1 6c0 3-3 3-5 1l-2-2H9l-2 2c-2 2-5 2-5-1l1-6q1-5 5-5Z M6 11h4m-2-2v4 M15 12h.2M18 10h.2"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3c0 4 1 6 4 6m10-6h4c0 4-1 6-4 6m-5 3v4m-4 3h8l-1-3H9Z"/></symbol>
+<symbol id="vs" viewBox="0 0 24 24"><path d="m3 3 4 1 12 12-3 3L4 7zM14 20l6-6m-2 4 3 3M14 7l3-3 4-1-1 4-3 3M4 14l6 6m-4-4 3-3m-6 8 8-8"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+<symbol id="team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="burst" viewBox="0 0 24 24"><path d="m3 4 7 4 3-6 1 6 8-3-4 7 4 4-7-1-3 7-2-6-8 3 5-7Z"/></symbol>
+<symbol id="speed" viewBox="0 0 24 24"><path d="M2 7h8M1 12h6m-4 5h7m1-12 5 7-5 7m6-14 5 7-5 7"/></symbol>
+<symbol id="beat" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-14v8m4-11v14m4-9v4"/></symbol>
+</defs></svg>
+<header>
+ <button id="home" aria-label="Retour au menu"><svg><use href="#arrow"/></svg> Menu</button>
+ <nav aria-label="Outils">
+  <button id="sound" aria-label="Activer le son"><svg class="speaker"><use href="#speaker"/></svg><span>Son</span></button>
+  <button id="guide-open" aria-label="Commandes"><svg><use href="#pad"/></svg><span>Commandes</span></button>
+  <button id="options-open" aria-label="Réglages"><svg><use href="#settings"/></svg><span>Réglages</span></button>
+  <button id="fullscreen" aria-label="Plein écran" title="Plein écran"><svg><use href="#expand"/></svg></button>
+ </nav>
+</header>
+<section id="lobby" aria-label="Menu principal">
+ <div class="menu-left">
+  <div class="logo"><h1>FURIE<span>’98</span></h1><div><i></i>WORLD TOUR<i></i></div></div>
+  <div class="routes" aria-label="Modes de combat">
+   <button data-mode="arcade" class="selected"><svg><use href="#cup"/></svg><strong>Arcade</strong><small>Solo</small></button>
+   <button data-mode="versus"><svg><use href="#vs"/></svg><strong>Duel local</strong><small>2 joueurs</small></button>
+   <button data-mode="training"><svg><use href="#target"/></svg><strong>Entraînement</strong><small>Libre</small></button>
+   <button data-mode="team"><svg><use href="#team"/></svg><strong>2 contre 2</strong><small>Face à l’IA</small></button>
+   <button data-mode="teamlocal"><svg><use href="#pad"/></svg><strong>2 contre 2</strong><small>Local</small></button>
+  </div>
+  <div class="figures">32 combattants <i></i> 27 arènes</div>
+ </div>
+ <section class="challenges" aria-label="Mini-jeux">
+  <h2>Défis</h2>
+  <div>
+   <button data-mode="targets"><svg><use href="#burst"/></svg><strong>Casse express</strong></button>
+   <button data-mode="dodge"><svg><use href="#speed"/></svg><strong>Zone d’esquive</strong></button>
+   <button data-mode="rhythm"><svg><use href="#beat"/></svg><strong>Studio rythme</strong></button>
+  </div>
+ </section>
+</section>
+<dialog id="options" aria-labelledby="opts-title">
+ <form method="dialog"><h2 id="opts-title">Réglages</h2><button aria-label="Fermer">×</button></form>
+ <div class="options">
+  <label>Arène<select id="arena"><option value="-1">Décor du personnage</option></select></label>
+  <label>Difficulté<select id="difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label>
+  <label>Effets visuels<select id="fx-quality"><option value="full">Complets</option><option value="reduced">Réduits</option></select></label>
+  <label>Commandes tactiles<input id="touch-toggle" type="checkbox" aria-label="Commandes tactiles"></label>
+  <label>Écran CRT<input id="filter" type="checkbox"></label>
+  <h3>Mixage audio</h3>
+  <label>Musique<input id="music-volume" aria-label="Volume de la musique" type="range" min="0" max="100" value="70"><output>70</output></label>
+  <label>Bruitages<input id="fx-volume" aria-label="Volume des bruitages" type="range" min="0" max="100" value="80"><output>80</output></label>
+  <label>Voix<input id="voice-volume" aria-label="Volume des voix" type="range" min="0" max="100" value="85"><output>85</output></label>
+  <div class="test-audio"><button id="listen">Écouter le thème</button><button id="voice-test">Tester la voix</button></div>
+ </div>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+ <form method="dialog"><h2 id="guide-title">Commandes</h2><button aria-label="Fermer">×</button></form>
+ <div class="guide">
+ <p>Sur mobile, utilise le stick à gauche et les boutons de frappe à droite. Pour bloquer, recule face à ton adversaire.</p>
+ <table><thead><tr><th>Action</th><th>Joueur 1</th><th>Joueur 2</th></tr></thead><tbody>
+ <tr><td>Déplacement</td><td>ZQSD ou WASD</td><td>Flèches</td></tr>
+ <tr><td>Poing léger / fort</td><td>U / I</td><td>O / P</td></tr>
+ <tr><td>Pied léger / fort</td><td>J / K</td><td>L / M</td></tr>
+ <tr><td>Spécial</td><td>Espace</td><td>Maj droite</td></tr>
+ <tr><td>Esquive</td><td>Maj gauche ou U + J</td><td>O + L</td></tr>
+ <tr><td>Relais</td><td>T</td><td>Y</td></tr></tbody></table>
+ <h3>Esquive</h3><p>Au sol, appuie sur Esquive pour avancer ou maintiens la direction arrière pour reculer. Une esquive coûte 20 POW. Le témoin se rallume après la recharge. Les projections restent possibles.</p>
+ <h3>Techniques</h3><p>Combine Spécial et une direction, ou lance ton spécial en sautant. À pleine puissance, appuie sur Furie ou associe Spécial et une frappe forte.</p>
+ <p>Échap met la partie en pause. F2 contrôle le son et V active le filtre CRT. En entraînement, R replace les combattants et B active la garde.</p>
+ </div>
+</dialog>
+<main><div id="screen"><canvas id="view" width="640" height="448"></canvas><div id="crt"></div></div>
+<div id="now-playing" aria-live="polite"></div><div class="below"><span id="status"></span></div>
 <div id="team-tools" hidden><button id="tag1">Relais J1 · T</button><button id="tag2">Relais J2 · Y</button><span>Deux combattants par équipe · vie conservée · relais toutes les 5 s</span></div><div id="mini-tools" hidden><button id="mini-pause">Pause / Reprendre</button><button id="mini-retry">Rejouer</button><button id="mini-exit">Quitter le défi</button></div><div id="training-tools" hidden><button id="reset">Réinitialiser · R</button><button id="guard">Garde : OFF</button></div>
-<details><summary>Guide des commandes <span>Clavier, manette & tactile</span></summary><div class="guide"><p><b>SE DÉPLACER</b><br>ZQSD / WASD ou flèches en solo<br>Reculer pour bloquer · avant ×2 pour courir<br>A (AZERTY) / Q (QWERTY) ou P + K : esquive (20 POW)<br>Recul au dernier instant : garde parfaite</p><p><b>ATTAQUER</b><br>U / I : poings · J / K : pieds<br>Espace + direction : spécial<br>Espace + I ou K : furie (jauge pleine)</p><p><b>JOUEUR 2</b><br>Flèches · O / P : poings · L / M : pieds<br>Maj droite : spécial<br>Échap : pause · F2 : son · V : CRT<br>Relais : T (J1) / Y (J2) · R3 manette</p></div></details><footer>32 combattants · 1 280 poses · 27 arènes animées.<span>FURIE ’98 / ARCADE FIGHTING SYSTEM</span></footer></main>
+</main>
 <div id="touch">
   <div id="stickzone"></div>
   <div id="stick"><div id="knob"></div></div>
   <div role="button" aria-label="Poing" class="btn" data-k="a">P</div><div role="button" aria-label="Poing fort" class="btn" data-k="b">P+</div>
   <div role="button" aria-label="Pied" class="btn" data-k="c">K</div><div role="button" aria-label="Pied fort" class="btn" data-k="d">K+</div>
   <div class="btn" data-k="sp">SPÉCIAL</div><div class="btn" data-k="fury">FURIE</div>
-  <div role="button" aria-label="Esquive" class="btn" data-k="dodge">ESQUIVE</div><div class="btn" data-k="tag">RELAIS</div><div class="btn" data-k="ok">OK / II</div>
+  <div role="button" aria-label="Esquive" class="btn" data-k="dodge"><span>Esquive</span><small></small></div><div class="btn" data-k="tag">RELAIS</div><div class="btn" data-k="ok">OK / II</div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

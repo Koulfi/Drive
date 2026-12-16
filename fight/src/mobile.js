@@ -21,7 +21,7 @@ export function createMobileUI({screen,onPause,onMenu,onAction,onReset,getScene,
   const viewport=window.visualViewport,w=viewport?.width||innerWidth,h=viewport?.height||innerHeight;
   root.style.setProperty('--game-vw',w+'px');root.style.setProperty('--game-vh',h+'px');
   const touch=isTouch();body.classList.toggle('touch',touch);
-  const immersive=manual||!!document.fullscreenElement||(touch&&PLAY_SCENES.has(getScene()));
+  const immersive=PLAY_SCENES.has(getScene())&&(manual||!!document.fullscreenElement||touch);
   body.classList.toggle('immersive',immersive);body.classList.toggle('phone-portrait',h>=w);
   const box=gameLayout({width:w,height:h,touch,immersive,safe:safeArea(),scene:getScene()});
   screen.style.width=box.width+'px';screen.style.height=box.height+'px';

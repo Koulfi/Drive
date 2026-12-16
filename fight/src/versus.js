@@ -1,7 +1,7 @@
 import { headshot } from './art.js';
 
 function label(g,value,x,y,size,color,align='center',limit=300) {
- g.font='italic 950 '+size+'px system-ui, sans-serif';
+ g.font='italic 800 '+size+'px Tour, system-ui, sans-serif';
  g.textAlign=align;g.fillStyle=color;g.fillText(value,x,y,limit);
 }
 export function versus(g,width,t,cast,indices,stage,caption) {

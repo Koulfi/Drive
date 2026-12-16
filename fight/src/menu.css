@@ -1,0 +1,125 @@
+@font-face{font-family:Tour;src:url(../assets/fonts/display.woff2) format('woff2');font-weight:800;font-style:italic;font-display:swap}
+@font-face{font-family:Tour;src:url(../assets/fonts/heading.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Inter;src:url(../assets/fonts/interface.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--hot:#ff642a;--gutter:clamp(24px,5.6vw,112px)}
+body{min-height:100svh;background:#090d14;letter-spacing:-.015em}
+.symbols{width:0;height:0;position:absolute;overflow:hidden}
+button{touch-action:manipulation;transition:background .16s,border-color .16s,transform .16s}
+button:hover{border-color:#ff8855;background-color:#27232a}
+button:active{transform:translateY(1px)}
+button svg{width:1.55em;height:1.55em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{margin:auto;display:flex;align-items:center;justify-content:space-between;padding:15px 3.2vw;position:relative;z-index:3}
+nav{display:flex;align-items:center;gap:7px;margin-left:auto}
+header button,.test-audio button,#mini-tools button,#training-tools button,#team-tools button{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:650;min-height:41px;border-radius:6px;border-color:#ebeef22e;background-color:#0a0e16d9;backdrop-filter:blur(12px)}
+header button:hover,.test-audio button:hover{border-color:#ff8c56;background:#14151b}
+#listen[hidden]{display:none}
+#fullscreen{padding:9px 11px}
+#sound[data-sound=muted] svg{opacity:.5}
+#sound[data-sound=blocked] svg{color:#ffb586}
+body.lobby{position:relative;isolation:isolate;background:#090d14}
+.lobby:before,.lobby:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.lobby:before{background:url(../assets/cinema/duel.webp) 73% 37%/cover no-repeat}
+.lobby:after{background:linear-gradient(90deg,#050910e6 0%,#080b1280 28%,transparent 59%),linear-gradient(0deg,#070910f7 0%,#06090fb0 15%,transparent 45%,transparent 82%,#05070b85)}
+.lobby header{position:absolute;top:calc(10px + var(--safe-top));left:0;right:var(--safe-right)}
+.lobby main,.lobby #home,body:not(.lobby) #lobby{display:none}
+#lobby{position:relative;min-height:100svh;display:flex;align-items:center;justify-content:space-between;padding:clamp(38px,7vh,104px) var(--gutter) clamp(28px,6.4vh,90px);gap:5vw}
+.menu-left{width:min(35.5vw,515px);min-width:330px}
+.logo{width:100%;display:inline-block;margin:0 0 clamp(28px,6.1vh,64px);transform:skewX(-4deg);filter:drop-shadow(0 6px 12px #08080cb0)}
+.logo h1{font:italic 800 min(10.9vw,15vh,155px)/.87 Tour,Impact,sans-serif;letter-spacing:-.042em;margin:0 0 .11em -.01em;white-space:nowrap;color:#fffaf0;text-shadow:0 .032em 0 #522c22}
+.logo h1 span{color:var(--hot);margin-left:.043em;letter-spacing:-.008em}
+.logo>div{display:flex;align-items:center;gap:.8em;width:min(32vw,44vh,445px);color:#fff7e9;white-space:nowrap;font:800 clamp(12px,1.3vw,19px)/1 Inter,sans-serif;letter-spacing:.37em}
+.logo i{height:3px;flex:auto;background:var(--hot);transform:skewX(-35deg)}
+.routes{display:grid;gap:clamp(5px,1.05vh,12px)}
+.routes button{display:flex;align-items:center;gap:1em;position:relative;isolation:isolate;height:clamp(54px,8.35vh,84px);text-align:left;padding:0 6.5% 0 5%;font-size:clamp(13px,1.06vw,17px);border:0;border-left:3px solid #c0d0e35c;clip-path:polygon(0 0,100% 0,calc(100% - 13px) 100%,0 100%);border-radius:0;background:linear-gradient(105deg,#171f2bf2,#111925ec);box-shadow:inset 0 1px #ffffff20,inset 0 -1px #ffffff10}
+.routes strong,.challenges strong{font:italic 800 clamp(23px,min(2.38vw,3.8vh),40px)/1 Tour,Impact,sans-serif;text-transform:uppercase;white-space:nowrap;letter-spacing:.012em}
+.routes svg{color:#ccd6e2;width:1.7em;height:1.7em}
+.routes small{margin-left:auto;font-size:.86em;letter-spacing:.025em;font-weight:600;color:#c5cfdd;white-space:nowrap}
+.routes button:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.64;margin-right:2px}
+.routes button.selected,.routes button:focus-visible{background:linear-gradient(112deg,#ff7835,#ff4a1f);color:#100e10;border-left-color:#ffd3b1;transform:translateX(7px);box-shadow:inset 0 1px #ffae83}
+.routes .selected svg,.routes .selected small,.routes button:focus-visible>*{color:inherit}
+.figures{font:600 clamp(11px,1vw,15px)/1 Inter,sans-serif;color:#c4cbd7;margin-top:clamp(19px,3.6vh,40px);display:flex;align-items:center;gap:13px;letter-spacing:.03em}
+.figures i{width:4px;height:4px;background:var(--hot);transform:rotate(45deg)}
+.challenges{align-self:flex-end;width:min(48vw,740px);color:white}
+.challenges h2{display:flex;gap:12px;align-items:center;font:italic 800 clamp(21px,2vw,32px)/1 Tour,Impact,sans-serif;letter-spacing:.025em;text-transform:uppercase;margin:0 0 13px}
+.challenges h2:before{content:'';width:5px;height:.8em;background:var(--hot);box-shadow:8px 0 var(--hot);transform:skewX(-20deg);margin:0 9px 0 3px}
+.challenges h2:after{content:'';height:1px;background:#ffffff45;flex:1}
+.challenges>div{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.challenges button{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:clamp(92px,14.4vh,150px);padding:clamp(10px,1.15vw,19px);border:1px solid #ffffff47;border-radius:8px;overflow:hidden;background:#10131a;min-width:0}
+.challenges button:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#090b11fa 0%,#0a0f186b 60%,#0a0f1840),var(--art) center/cover;transition:transform .35s}
+.challenges [data-mode=targets]{--art:url(../assets/cinema/arena-docks.webp)}
+.challenges [data-mode=dodge]{--art:url(../assets/cinema/arena-streetdance.webp)}
+.challenges [data-mode=rhythm]{--art:url(../assets/cinema/arena-concert.webp)}
+.challenges strong{font-size:clamp(16px,1.7vw,27px);text-shadow:0 2px 6px #000}
+.challenges svg{color:#fff;filter:drop-shadow(0 2px 4px #000);width:25px;height:25px}
+.challenges .selected,.challenges button:hover{border-color:var(--hot);color:#ff8b50}
+.challenges .selected:before{transform:scale(1.09)}
+/* Play surface and the two native, keyboard-accessible overlays. */
+main{margin:auto;padding:2px 8px 18px;text-align:center}
+#screen{margin:auto;max-width:100%;overflow:hidden;box-shadow:0 12px 50px #010309a8}
+body[data-scene=select] canvas{cursor:pointer}
+#status,#now-playing,#team-tools span{font-size:11px;font-weight:600;color:#b4bdce;letter-spacing:.05em}
+#now-playing{margin:12px auto 6px;color:#fec59e}
+main [id$="-tools"]:not([hidden]),.test-audio{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+dialog{background:linear-gradient(150deg,#1c2330,#101620);color:#fff;border:1px solid #ffffff30;border-radius:14px;padding:22px 26px 26px;width:min(465px,94vw);max-height:92dvh;box-shadow:0 16px 70px #000c;overscroll-behavior:contain}
+dialog::backdrop{background:#010309af;backdrop-filter:blur(8px)}
+dialog form,.options label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+dialog form{margin-bottom:16px}
+dialog h2{font:italic 800 36px/.95 Tour,Impact,sans-serif;text-transform:uppercase;margin:0}
+dialog form button{font:400 25px/1 Inter;width:36px;height:36px;padding:0}
+.options label{min-height:43px;font-weight:550;font-size:14px}
+.options select{font-size:13px;padding:7px 9px;background:#0d121c;border:1px solid #394557;border-radius:5px;width:57%;text-overflow:ellipsis}
+.options input{accent-color:var(--hot);cursor:pointer}
+.options input[type=checkbox]{width:19px;height:19px}
+.options input[type=range]{width:50%;margin-left:auto}
+.options output{width:26px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+dialog h3{margin:15px 0 6px;color:#ff935c;letter-spacing:.045em;font:700 19px/1 Tour;text-transform:uppercase}
+#guide{width:min(570px,95vw)}
+.guide p,.guide table{font-size:14px;line-height:1.5;color:#d5dbe8}
+.guide table{width:100%;border-collapse:collapse;text-align:left}
+.guide td,.guide th{padding:5px 4px;border-bottom:1px solid #ffffff24}
+.guide th{color:#ff9162}
+body.immersive[data-scene=fight] [data-k=dodge]{min-height:43px;bottom:calc(var(--safe-bottom) + 171px);display:flex;flex-direction:column;gap:1px;font:700 15px/1 Tour,sans-serif;text-transform:uppercase;background:#13212cda;border-color:#b9ffeb;opacity:.93}
+[data-k=dodge] small{font:650 10px/1.1 Inter;letter-spacing:.02em;color:#9cf4db}
+body.immersive[data-scene=fight] [data-k=dodge][data-ready=false]{border-color:#a6acbf70;background:#141927c2}
+[data-k=dodge][data-ready=false] small{color:#ffc49c}
+[data-k=tag]{display:none}
+body.immersive #stickzone{height:160px}
+@media(min-height:370px) and (orientation:landscape){
+ body.immersive:is([data-mode=team],[data-mode=teamlocal])[data-scene=fight] [data-k=tag]{display:flex;background:#53397be8;bottom:calc(var(--safe-bottom) + 221px)}
+}
+@media(max-width:980px){
+ .routes button{gap:9px}.challenges>div{gap:6px}.challenges button{padding:9px}
+ .menu-left{min-width:302px}.routes strong{font-size:23px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ :root{--gutter:5vw}.lobby header{top:var(--safe-top)}
+ nav{gap:5px}header{padding:10px 4vw}header button,header #listen[hidden]{display:none}
+#fullscreen{padding:9px;min-height:38px}header button span{display:none}
+ #lobby{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:24px;padding-top:max(24svh,178px);padding-bottom:calc(22px + var(--safe-bottom))}
+ .lobby:before{background-size:auto 50%;background-position:93% top}
+ .lobby:after{background:linear-gradient(#0508136e,transparent 11%,#080d1400 21%,#080d14 49%)}
+ .menu-left,.challenges{width:100%;min-width:0}
+ .logo{margin-bottom:18px}.logo h1{font-size:clamp(66px,19vw,108px)}.logo>div{width:min(53vw,302px);font-size:10px}
+ .routes{gap:5px}.routes button{height:clamp(46px,6.5svh,65px);padding-right:7%}
+ .routes small{font-size:12px}.routes .selected{transform:none}
+ .figures{margin-top:13px;font-size:11px}.challenges h2{margin-bottom:10px;font-size:21px}
+ .challenges button{height:clamp(78px,11vh,116px);padding:9px 8px}
+ .challenges strong{font-size:clamp(15px,4.1vw,21px);white-space:normal;text-align:left}
+ .challenges svg{width:20px;height:20px}
+ dialog{padding:17px}.guide p,.guide table{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:570px){
+ :root{--gutter:max(4.5vw,var(--safe-left))}
+ header,.lobby header{top:0;padding:7px max(3vw,var(--safe-right))}
+ header button,header #fullscreen{padding:7px;min-height:33px}header button span{display:none}
+ #lobby{padding-block:4.7svh calc(4.6svh + var(--safe-bottom));gap:4vw}
+ .menu-left{width:38vw;min-width:242px}
+ .logo{margin:0 0 4vh}.logo h1{font-size:16vh}.logo>div{width:45vh;font-size:9px}
+ .routes{gap:1vh}.routes button{height:max(35px,10.4vh);padding-inline:13px 20px;gap:9px}
+ .routes svg{width:17px;height:17px}.routes strong{font-size:clamp(16px,5.1vh,21px)}
+ .routes small{font-size:10px}.figures{font-size:10px;margin-top:3vh}
+ .challenges{width:48vw}.challenges h2{margin-bottom:7px;font-size:18px}
+ .challenges button{height:max(61px,19vh);padding:7px}.challenges svg{width:17px;height:17px}
+ .challenges strong{font-size:clamp(13px,1.95vw,18px);white-space:normal;text-align:left}
+}

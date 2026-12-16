@@ -1,6 +1,6 @@
 /** Clavier (positions physiques), manettes et commandes tactiles pour deux joueurs. */
 const MAP = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], dodge:['KeyQ'], sp: ['Space', 'KeyH'] },
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyU'], b: ['KeyI'], c: ['KeyJ'], d: ['KeyK'], dodge:['KeyQ','ShiftLeft'], sp: ['Space', 'KeyH'] },
   { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Numpad4', 'KeyO'], b: ['Numpad5', 'KeyP'], c: ['Numpad1', 'KeyL'], d: ['Numpad2', 'Semicolon'], dodge:['NumpadAdd'], sp: ['Numpad0', 'ShiftRight', 'Slash'] },
 ];
 const DIRS = ['left', 'right', 'up', 'down'], BTNS = ['a', 'b', 'c', 'd', 'sp', 'fury', 'tag', 'dodge'];
@@ -32,6 +32,7 @@ export class Input {
     this.touch = {}; this.prev = [{}, {}]; this.taps = new Set(); this.clock = 0;
     this.stick = { on: false, x: 0, y: 0 }; this.padSt = [{ on: false }, { on: false }];
     addEventListener('keydown', (e) => {
+      if(e.target.closest?.('dialog')||((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('button')))return;
       if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Slash') e.preventDefault();
       if (!e.repeat) { this.taps.add(e.code); this.keys.set(e.code, ++this.clock); }
     });
@@ -71,8 +72,18 @@ export class Input {
     }
     for (const el of document.querySelectorAll('[data-k]')) {
       const k = el.dataset.k;
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); this.touch[k] = true; if (k === 'ok') this.taps.add('Enter'); el.classList.add('on'); });
-      for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, () => { this.touch[k] = false; el.classList.remove('on'); });
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if(this.touch[k]!=null)return;
+        this.touch[k]=e.pointerId;
+        // A complete tap may fit between two simulation ticks.
+        this.taps.add(k==='ok'?'Enter':'touch:'+k);
+        el.classList.add('on');el.setPointerCapture(e.pointerId);
+      });
+      for (const ev of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(ev, e => {
+        if(this.touch[k]!==e.pointerId)return;
+        delete this.touch[k];el.classList.remove('on');
+      });
     }
   }
 
@@ -92,7 +103,7 @@ export class Input {
     if (i === 0) {
       const s = this.stick;
       if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }
-      for (const n of BTNS) o[n] ||= !!this.touch[n];
+      for (const n of BTNS) o[n] ||= this.touch[n]!=null||this.taps.has('touch:'+n);
     }
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((p) => p && p.connected) : [];
     const pad = pads[i];

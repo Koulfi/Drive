@@ -14,9 +14,13 @@ Les 27 panoramas ont été refaits avec des matières réalistes. Les animations
 
 Les images du jeu ont été créées avec ImageGen intégré. Les fichiers WebP, les prompts et les correspondances des nouveaux visuels sont dans `assets/cinema/` et `CINEMA-ASSETS.json`. Les autres poses de base viennent de `assets/fighters-v2/` et de `REALISM-ASSETS.json`. Les anciens visuels et leurs descriptions sont conservés dans le dépôt pour l'historique.
 
-## Musique
+## Menu, musique et voix
 
-Trois compositions synthétisées originales de 32 mesures : **Moonlit Resolve**, **Neon Breaker**, **Ember Horizon**. Chaque thème possède sa progression, son tempo et sa mélodie, avec basse à deux couches, percussion, nappes stéréo, accords rythmiques, écho et variations d'arrangement. La faible vie ajoute de l'intensité. Le volume musical est indépendant du bouton de coupure générale. Il s'agit de synthèse Web Audio, sans enregistrement de vrais instruments.
+Le menu donne directement accès aux cinq modes de combat et aux trois défis. L’illustration d’accueil originale réunit Akio et Nyx. Barlow Condensed et Inter sont hébergées dans `assets/fonts/` avec leurs licences OFL.
+
+Neuf compositions originales de 32 mesures se répartissent entre les 27 arènes. La musique change d’intensité quand la vie baisse. Chaque combattant possède un profil vocal synthétisé et sept réactions, de l’effort au cri de victoire. La synthèse Web Audio fonctionne localement.
+
+Dans **Réglages**, choisissez une arène pour écouter son thème et testez la voix du personnage sélectionné. Les volumes de la musique, des effets et des voix sont indépendants et mémorisés dans le navigateur.
 
 ## Commandes
 
@@ -31,7 +35,7 @@ Manettes et commandes tactiles sont conservées. Les modes et les portraits sont
 
 ## Vérification
 
-Visiter `fight/tests/` sur le serveur local : 4 000 pas de simulation pour chacun des huit combattants, contrôles du mode entraînement et rendu hors ligne des 32 mesures des trois morceaux, avec validation du signal et de sa crête. Les vérifications de syntaxe s'effectuent avec `node --experimental-default-type=module --check src/main.js` (et les autres modules).
+Visiter `fight/tests/` sur le serveur local : 4 000 pas de simulation pour chacun des huit combattants d’origine, contrôles du mode entraînement et rendu hors ligne des 32 mesures des neuf morceaux, avec validation du signal et de sa crête. Les vérifications de syntaxe s'effectuent avec `node --experimental-default-type=module --check src/main.js` (et les autres modules).
 
 ## Publication
 
@@ -88,13 +92,17 @@ Chaque personnage dispose de six spéciaux directionnels et de deux furies, avec
 
 Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le saut. Le manifeste permet une installation en plein écran paysage sur les navigateurs compatibles.
 
-- **Esquive** : touche physique Q pour J1, pavé numérique + pour J2, P léger + K léger, Select sur manette ou bouton tactile. Coût : 20 POW. Invulnérabilité limitée au milieu du déplacement, récupération vulnérable, délai d’une seconde. Les projections restent efficaces.
+- **Esquive**. Au sol, utilisez Maj gauche ou U + J pour J1, le + du pavé numérique ou O + L pour J2, Select sur manette ou le bouton tactile. Maintenez la direction arrière pour reculer. Chaque manche commence avec au moins 20 POW, le prix d’une esquive. La protection contre les frappes commence dès la première image et dure 0,25 seconde. Les projections restent efficaces. La recharge dure 0,7 seconde.
+- **Déplacements**. Marche accélérée de 12 % en avant et en arrière, courses plus rapides et portée horizontale des sauts légèrement augmentée. L’élan accompagne les transitions entre les appuis, le saut et les techniques spéciales.
 - **Garde parfaite** : reculer moins de cinq images avant l’impact. Évite les dégâts résiduels, réduit la durée de garde et rend 6 POW.
 - **Dégagement** : poing fort dans les six images précédant une projection simple. Les projections spéciales ne se dégagent pas.
 - **Enchaînements** : léger vers lourd sur contact, puis spécial ; certaines techniques confirmées peuvent être annulées en furie. Un coup dans le vide n’ouvre pas d’enchaînement. Les spéciaux lancés dans le vide ne donnent plus d’énergie gratuite.
 - **Réactivité** : les appuis brefs pendant les pauses d’impact restent en mémoire. L’entraînement affiche les dégâts du dernier enchaînement. L’ordinateur peut esquiver, punir une récupération et utiliser les soins lorsqu’ils sont utiles.
 
 ## Vérifications complémentaires
+
+- `node --experimental-default-type=module tests/responsiveness.mjs` contrôle les appuis très brefs, les pauses d’impact, les directions d’esquive, la recharge, les vitesses de marche et les transitions en plein saut.
+- `node --experimental-default-type=module tests/soundtrack.mjs` vérifie les 224 vocalisations et les neuf thèmes aux deux intensités.
 
 - `node --experimental-default-type=module tests/cinema.mjs` contrôle les appuis, les arrêts au mur, les objets, les trajectoires et les trois tempos.
 - `node --experimental-default-type=module tests/combat.mjs` contrôle les profils et les transitions de pose.

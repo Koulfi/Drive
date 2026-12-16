@@ -24,6 +24,7 @@ export class Match {
 
   newRound() {
     this.f[0].reset(this.width / 2 - 60, 1); this.f[1].reset(this.width / 2 + 60, -1);
+    for(const f of this.f)f.meter=Math.max(20,f.meter);
     this.proj = []; this.fx = []; this.calls = [null, null];
     this.camX = (this.width - this.viewW) / 2;
     this.prevCamX=this.camX;
@@ -32,6 +33,7 @@ export class Match {
   }
 
   sfx(name) { this.audio.play(name); }
+  vocal(f,kind){this.audio.voice?.(f.ch,kind,f.idx===0?-1:1);}
   shake(n) { this.shakeT = Math.max(this.shakeT, n); }
   dust(x, y) { this.fx.push({ type: 'dust', x, y, t: 0, max: 14 }); }
   superFlash(f, m) { this.superT = 28; this.superBy = f; this.superMove = m; this.sfx('super'); }
@@ -42,23 +44,30 @@ export class Match {
     const s = o.ch.scale * 1.15;
     const p = { o, m, dir:o.facing, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : (m.arc ? 70 : 50) * s, vx: o.facing * m.speed[strong], vy: m.arc || (m.air ? -m.fall : 0), g: m.grav || 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
     o.proj = p; this.proj.push(p);
-    this.sfx('fireball');
+    this.sfx(m.effect==='paper'?'paper':m.effect==='fire'?'fireball':m.effect==='tennis'?'hitL':'whoosh');
   }
 
   // ---------- Simulation ----------
   update(in1, in2) {
     this.t++;this.prevCamX=this.camX;for(const f of this.f){f.prevX=f.x;f.prevY=f.y;}
-    if (this.superT > 0) { this.superT--; return; }
+    if (this.superT > 0) {
+      this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);
+      this.superT--;return;
+    }
     this.phaseT++;
     const [a, b] = this.f;
     for (const f of this.f) if (f.redHp > f.hp) f.redHp = Math.max(f.hp, f.redHp - 0.35);
 
     if (this.phase === 'intro') {
       if (this.phaseT === 1) { this.banner = { text: `MANCHE ${this.round}`, t: 0, max: 62 }; this.sfx('round'); }
-      if (this.phaseT === 64) { this.banner = { text: 'COMBAT !', t: 0, max: 40, pal: ICE }; this.sfx('fight'); }
-      if (this.phaseT >= 96) this.phase = 'fight';
-      this.step(NONE, NONE);
-    } else if (this.phase === 'fight') {
+      if (this.phaseT >= 64) {
+        // The start cue and the first controllable frame must coincide.
+        this.banner={text:'COMBAT !',t:0,max:32,pal:ICE};
+        this.sfx('fight');
+        this.phase='fight';
+      } else this.step(NONE,NONE);
+    }
+    if (this.phase === 'fight') {
       if (!this.training) this.timer--;
       this.step(in1, in2);
       if (this.training) { for (const f of this.f) { f.meter = 100; if (f.hp < f.ch.hp && (f.free || f.state === 'ko') && !f.airborne) { f.hp = f.redHp = f.ch.hp; if (f.state === 'ko') f.reset(f.x, f.facing); } } }
@@ -76,7 +85,7 @@ export class Match {
         if (w) {
           w.wins++; w.set('win', 8); w.vx = 0;
           this.banner = { text: `${w.ch.name} GAGNE`, t: 0, max: 150, sub: w.hp >= w.ch.hp ? 'PARFAIT !' : null };
-          this.sfx('win');
+          this.sfx('win');this.vocal(w,'win');
         } else this.banner = { text: 'EGALITE', t: 0, max: 150 };
       }
     } else if (this.phase === 'win') {
@@ -106,10 +115,12 @@ export class Match {
     const [a, b] = this.f;
     a.update(in1, b, this); b.update(in2, a, this);
 
-    // Les combattants ne se traversent pas
+    // At close range a forward evade can slip past the other fighter.
+    // Restore separation as the feet come down, without pushing a wall of air.
     const wa = 11.5 * a.ch.scale * a.ch.build.bulk, wb = 11.5 * b.ch.scale * b.ch.build.bulk;
     const dx = b.x - a.x, min = wa + wb;
-    if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
+    const crossing=[a,b].some(f=>f.state==='roll'&&f.rollDir>0&&f.f<20);
+    if (!crossing && Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
       const push = (min - Math.abs(dx)) / 2, sgn = dx === 0 ? 1 : Math.sign(dx);
       a.x -= sgn * push; b.x += sgn * push;
     }
@@ -224,6 +235,7 @@ export class Match {
     this.fx.push({type:'impact',paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
     if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
+    if(def.hp<=0||heavy||def.comboT===0)this.vocal(def,def.hp<=0?'ko':'hurt');
     this.hitstop = Math.min(h.hitstop||5,h.fury?10:heavy?6:3);
     if (heavy) this.shake(5);
     return false;
@@ -296,8 +308,16 @@ export class Match {
       const mw = Math.round(MW * f.meter / 100);
       ctx.fillStyle = full ? ((this.t & 4) ? '#ffffff' : '#ffd23a') : '#38c8ff';
       ctx.fillRect(i ? mx + MW - mw : mx, 211, mw, 5);
+      const mark=mx+MW*(i?.8:.2);
+      ctx.fillStyle=f.meter>=20&&!f.dodgeCooldown?'#8bffcc':'#0c1826';
+      ctx.fillRect(mark-.55,210,1.1,7);
       text(ctx, full ? 'MAX !' : 'POW', i ? mx - 5 : mx + MW + 5, 210, { color: full ? FIRE : '#9ad8ff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
       const call = this.calls[i];
+      if(!compact&&this.phase==='fight'&&(!call||call.t<=0)){
+        const status=f.dodgeStatus;
+        const label=f.dodgeCooldown&&f.meter>=20?'RECHARGE '+status:'ESQUIVE · '+status;
+        text(ctx,label.toUpperCase(),i?mx+MW:mx,199,{scale:.88,color:status==='Prête'?'#a1ffe3':'#e6e9f1',outline:'#090c12',align:i?'right':'left'});
+      }
       if (call && call.t > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? this.viewW - inset : inset, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
       if (f.combo >= 2 && f.comboT > 0) {
         text(ctx, `${f.combo} COUPS`, i ? this.viewW - inset : inset, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });

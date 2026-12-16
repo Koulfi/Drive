@@ -162,12 +162,21 @@ export function drawFootwork(g,frame,ch,o,pose){
  const rig=frame.rig;if(!rig)return false;
  const {legs,horse}=rig,{h,w,scale}=frame;
  const air=flightAt(o);
- const advance=move?.run||0;
+ const age=(o.frame||0)+(o.alpha||0);
+ const evade=o.state==='roll'?Math.sin(Math.PI*Math.min(1,Math.max(0,age/22)))**1.45:0;
+ const advance=Math.max(move?.run||0,evade);
  const phase=(o.walkPhase??0)+(move?.steps||0)/strideFor(ch),t=(o.time||0)+(o.alpha||0);
  const walking=o.walkBlend??(o.state==='walk'?1:0);
  const weight=ease(Math.max(0,Math.min(1,walking)));
  const stride=strideFor(ch)/(ch.scale*scale);
  const motion=guardAt(phase,t,weight,o.backward,move,o.walkDirection);
+ const momentum=o.momentum||0,dir=o.rollDir||1;
+ motion.dx+=1.3*momentum+dir*evade*4;
+ motion.sink+=evade*(horse?6:14);
+ motion.lean+=.065*momentum+dir*evade*.43;
+ motion.near+=.24*air.sweep-.35*evade;
+ motion.wrist-=.34*air.sweep+.38*evade;
+ motion.shoulder-=.28*air.sweep+.4*evade;
  const spin=move?.spin||0,turn=move?.turn||0,across=Math.cos(turn),depth=Math.sin(turn);
  motion.dx+=(move?.dx||0)+air.direction*air.air*1.1;
  motion.sink+=air.compress+(move?.sink||0);
@@ -207,7 +216,7 @@ export function drawFootwork(g,frame,ch,o,pose){
   let toe=step.lift*weight*(o.backward?-.08:.085)+.16*depth*spin;
   // Compress against the planted ankle, then free the two knees at
   // different rates. The rear heel comes up behind the pelvis at the apex.
-  const compression=Math.min(1,air.compress/7+(move?.sink||0)/12);
+  const compression=Math.min(1,air.compress/7+(move?.sink||0)/12+evade);
   if(compression>0&&!horse){
    const bendKnee=kneeAt(pivot,foot,upper,lower,fwd?1:bend);
    mid.x=mix(mid.x,bendKnee.x,compression*.72);mid.y=mix(mid.y,bendKnee.y,compression*.72);

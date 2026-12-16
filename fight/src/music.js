@@ -1,13 +1,25 @@
 /** Original 32-bar arrangements. Audio-clock scheduling, distinct instruments and room bus. */
 const hz=n=>440*2**((n-69)/12);
-const THEMES=[
- {bpm:132,root:50,chords:[0,8,3,10],lead:[0,7,10,12,14,12,10,7,5,7,3,5,7,10,7,2],title:'Moonlit Resolve'},
- {bpm:148,root:45,chords:[0,8,5,7],lead:[12,10,7,3,0,7,10,14,12,7,5,3,7,10,14,15],title:'Neon Breaker'},
- {bpm:138,root:40,chords:[0,3,8,7],lead:[7,12,14,15,14,12,10,7,3,7,10,12,10,7,5,3],title:'Ember Horizon'}
+export const THEMES=[
+ {bpm:132,root:50,chords:[0,8,3,10],lead:[0,7,10,12,14,12,10,7,5,7,3,5,7,10,7,2],title:'Moonlit Resolve',style:'pluck'},
+ {bpm:148,root:45,chords:[0,3,8,5],lead:[12,10,7,3,0,7,10,12,7,3,7,10,14,12,10,7],title:'Neon Breaker',style:'drive'},
+ {bpm:138,root:40,chords:[0,5,8,7],lead:[7,12,14,15,14,12,10,7,3,7,10,12,10,7,5,3],title:'Ember Horizon',style:'rock'},
+ {bpm:124,root:47,chords:[0,10,5,8],lead:[19,14,12,7,3,7,14,10,12,7,0,7,2,3,7,10],title:'Orbital Drift',style:'glass'},
+ {bpm:144,root:48,chords:[0,5,8,7],lead:[12,14,15,19,20,19,15,14,12,7,8,12,11,8,7,5],title:'Dernier acte',style:'strings'},
+ {bpm:116,root:42,chords:[0,8,5,10],lead:[3,7,10,12,7,3,5,6,7,10,7,3,12,10,7,0],title:'After Hours',style:'break'},
+ {bpm:156,root:43,chords:[0,3,10,5],lead:[0,0,12,10,7,5,3,5,7,7,12,10,7,3,5,3],title:'Riot Avenue',style:'punk'},
+ {bpm:128,root:50,chords:[0,1,7,5],lead:[0,1,4,7,8,7,4,1,7,8,12,13,12,8,7,4],title:'Soleil de cuivre',style:'drums'},
+ {bpm:136,root:46,chords:[0,8,10,3],lead:[7,10,12,7,15,14,10,7,5,7,10,12,17,15,14,10],title:'Voltage Club',style:'club'}
 ];
+// Stage order from makeStages(). The tempo selected here also drives Studio rythme.
+const tracks=[0,1,2,3,4,8,3,1,4,6,3,5,8,5,5,6,4,7,7,1,3,5,8,4,0,0,2];
+const kicks={
+ pluck:[0,6,8,11],drive:[0,4,8,12],rock:[0,3,6,8,10],glass:[0,8,11],
+ strings:[0,6,8],break:[0,3,7,10,14],punk:[0,2,6,8,10,14],drums:[0,3,6,10,12],club:[0,4,8,12]
+};
 export class Score {
  constructor(sound) { this.sound=sound; this.nodes=new Set(); this.intensity=0; this.volume=.7; }
- select(index){this.theme=THEMES[index%THEMES.length];this.step=60/this.theme.bpm/4;}
+ select(index){this.theme=THEMES[tracks[index]??0];this.step=60/this.theme.bpm/4;}
  start(index=0,offset=0) {
   this.stop(); const c=this.sound.ctx; if(!c) return;
   this.c=c;this.select(index);
@@ -55,32 +67,55 @@ export class Score {
   }
  }
  tick(i,t) {
-  const th=this.theme,s=i%16,bar=Math.floor(i/16)%32,section=Math.floor(bar/8),root=th.root+th.chords[Math.floor(bar/2)%4];
-  const full=section>0,bridge=section===2,climax=section===3||this.intensity>.5;
-  if(s===0||s===8||(full&&[6,11].includes(s))||(climax&&s===14))this.drum('kick',t);
-  if(s===4||s===12)this.drum('snare',t);
-  if(s%2===0||climax)this.drum('hat',t,s%4===0?.8:.45);
-  if(bar%8===0&&s===0)this.drum('crash',t);
-  if(bar%8===7&&s>=13)this.drum('snare',t,.35+(s-13)*.17);
-  // Driving picked bass with octave answers, independent from the lead line.
-  if(s%2===0||[3,11].includes(s)) {
-   const note=root-12+([6,14].includes(s)?7:[3,11].includes(s)?12:0);
-   this.osc('sawtooth',note,t,this.step*.65,.105,{cut:850,release:.045});
-   this.osc('sine',note,t,this.step*.8,.12,{cut:1200,release:.06});
+  const th=this.theme,s=i%16,bar=Math.floor(i/16)%32,section=Math.floor(bar/8);
+  const style=th.style,offset=th.chords[Math.floor(bar/2)%4],root=th.root+offset;
+  const full=section>0,bridge=section===2,climax=section===3||this.intensity>.55;
+  const hard=style==='rock'||style==='punk',soft=style==='glass'||style==='pluck';
+  const shuffle=style==='break'||style==='drums',dance=style==='drive'||style==='club';
+  const minor=offset===0||offset===5||style==='drums',third=minor?3:4;
+  const swing=shuffle&&s%2?this.step*.135:0;
+  t+=swing;
+  if((!bridge||climax||s%8===0)&&kicks[style].includes(s))this.drum('kick',t,s===0?1.1:.88);
+  if(s===4||s===12){
+   this.drum('snare',t,bridge?.58:.93);
+   if(dance||hard)this.drum('snare',t+.017,.32);
   }
-  // Wide sustained harmony: slow attack and release avoid the old chip-like plink.
-  if(s===0&&bar%2===0) for(const [j,n] of [0,3,7,14].entries()) {
-   this.osc('triangle',root+12+n,t,this.step*28,.035,{pan:(j-1.5)*.5,attack:.22,release:.5,cut:3600,detune:j%2?7:-7,delay:true});
+  if(s%2===0||(climax&&s>8))this.drum('hat',t,s%4===2?.76:.36);
+  if(bar%8===0&&s===0)this.drum('crash',t,.83);
+  if(bar%8===7&&s>=13)this.drum('snare',t,.37+(s-13)*.2);
+  if((style==='drums'||style==='pluck')&&[3,7,10,14].includes(s)){
+   this.osc('sine',s===7?48:55,t,.04,.16,{pan:s<8?-.34:.34,release:.13});
+   this.drum('hat',t+.006,.34);
   }
-  if(full&&s%4===2) for(const [j,n] of [0,7,12].entries())this.osc('sawtooth',root+n,t,.08,.037,{cut:1700,release:.08,pan:j%2?.6:-.6});
-  // A/B melody with call/response, bridge arpeggios, and doubled final chorus.
-  if(bridge) {
-   if(s%2===0)this.osc('triangle',root+24+[0,7,10,14][(s/2)%4],t,.09,.08,{cut:6000,pan:Math.sin(i)*.6,delay:true,release:.25});
-  } else if((full||bar>=4)&&s%2===0&&s!==14) {
-   const motif=th.lead[(s/2+(bar%2)*8)%16],note=th.root+12+motif+(section===3?12:0);
-   this.osc('sawtooth',note,t,this.step*1.35,.055,{cut:4200,release:.12,delay:true,detune:-5});
-   this.osc('triangle',note,t,this.step*1.4,.07,{cut:6500,release:.15,delay:true,detune:5});
-   if(climax)this.osc('triangle',note+7,t,this.step*1.1,.025,{pan:.4,delay:true});
+  // Alternate a syncopated bass response with sustained downbeats.
+  const bass=shuffle?[0,3,6,10,13]:dance?[2,6,10,14]:hard?[0,2,4,6,8,10,12,14]:[0,6,8,11,14];
+  if(bass.includes(s)){
+   const note=root-12+(s===14&&bar%2?7:s===6&&full?12:0);
+   const length=this.step*(soft||shuffle?1.65:1.04);
+   this.osc(hard?'sawtooth':'triangle',note,t,length,.105,{cut:hard?1200:760,release:.05});
+   this.osc('sine',note,t,length,.145,{cut:1100,release:.075});
   }
+  if(s===0&&bar%2===0)for(const [j,n] of [0,third,7,14].entries()){
+   this.osc(style==='strings'?'sawtooth':'triangle',root+12+n,t,this.step*29,.037,
+    {pan:(j-1.5)*.49,attack:.21,release:.52,cut:style==='strings'?1550:3400,detune:j%2?8:-6,delay:true});
+  }
+  if((hard||dance||climax)&&s%4===2&&!bridge)for(const [j,n] of [0,7,12].entries()){
+   this.osc('sawtooth',root+n,t,hard?.133:.068,hard?.058:.032,{cut:hard?2350:1680,release:.08,pan:j%2?.54:-.54,detune:j*5-4});
+  }
+  if(bridge){
+   if(s%2===0)this.osc('triangle',root+24+[0,7,12,14,12,7,third,7][s/2],t,.1,.087,{cut:5100,pan:Math.sin(i)*.56,delay:true,release:.3});
+   return;
+  }
+  // Four distinct rhythmic phrases, with rests between the two lead voices.
+  const pattern=shuffle?[0,3,6,7,10,13]:hard?[0,2,4,7,8,10,12]:soft?[0,4,6,10,12]:[0,2,5,6,8,11,12,14];
+  const k=pattern.indexOf(s);
+  if(k<0||(bar%4===3&&s>=10)||(!full&&bar<2&&s>7))return;
+  const note=th.root+12+th.lead[(k+(bar%2)*8+(bar%4>=2?3:0))%16];
+  const len=this.step*Math.min(3.8,(pattern[k+1]??16)-s)*(hard?.72:.87);
+  const pluck=soft||style==='drums'||shuffle;
+  this.osc(pluck?'triangle':'sawtooth',note,t,len,pluck?.097:.063,
+    {cut:pluck?5800:2900,attack:style==='strings'?.032:.005,release:pluck?.24:.12,delay:true,detune:-4,pan:-.14});
+  this.osc('sine',note+(pluck?12:0),t+.009,len*.83,.067,{cut:5800,release:.18,detune:6,pan:.18});
+  if(climax)this.osc('triangle',note+12,t,len,.032,{pan:.38,delay:true});
  }
 }

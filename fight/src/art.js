@@ -119,9 +119,10 @@ function prepare(image,columns) {
  }
  return {frames,removed};
 }
+const continuous=new Set(['idle','walk','dash','backdash','roll','prejump','jump']);
 function poseFor(sheet,o){
  if(o.state==='atlas')return [o.poseIndex,o.poseIndex,0];
- if(!o.state||['idle','walk','prejump','jump'].includes(o.state))return [0,0,0];
+ if(!o.state||continuous.has(o.state))return [0,0,0];
  let [a,b,k]=exposure(...posePlan({...o,extended:sheet.frames.length===40}));
  a=sheet.frames[a].strike??a;b=sheet.frames[b].strike??b;
  // A long double exposure at full extension looks like an extra hand or foot.
@@ -137,7 +138,7 @@ function paintPose(g,sheet,ch,mat,o,[ia,ib,k]){
  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  if(mat===ch.mat2)g.filter='hue-rotate(155deg) saturate(.8)';
  if(o.flash)g.filter='brightness(1.45) saturate(.6)';
- const rigged=(!o.state||['walk','idle','prejump','jump','attack'].includes(o.state))&&drawFootwork(g,sheet.frames[0],ch,o,ia);
+ const rigged=(!o.state||continuous.has(o.state)||o.state==='attack')&&drawFootwork(g,sheet.frames[0],ch,o,ia);
  if(!rigged){
   const motion=bodyMotion(o);
   g.translate(motion.x*2,motion.y*2);g.rotate(motion.angle);

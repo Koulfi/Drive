@@ -14,9 +14,10 @@ export function flightAt(o){
  const frame=Math.max(0,(o.frame??0)+(o.alpha??0));
  const landing=o.landing??20,up=o.vy>0,z=Math.max(0,o.height??0);
  const jump=o.state==='jump'||(o.state==='attack'&&(o.move?.air||o.move?.type==='rise'));
- const load=o.state==='prejump'?ramp(frame,0,2):jump&&o.vy>=0&&o.takeoff?1-ramp(z,0,13):0;
+ const load=o.state==='prejump'?ramp(frame,0,2):o.state==='attack'&&o.entryLoad?
+  o.entryLoad*(1-ramp(frame,0,Math.min(6,o.move.s))):jump&&o.vy>=0&&o.takeoff?1-ramp(z,0,17):0;
  const land=pulse(landing,0,2.4,2.4,10);
- const air=jump?ramp(z,0,up?29:38):0;
+ const air=jump?ramp(z,0,up?38:45):0;
  const tuck=air*(.56+.44*(1-ramp(Math.abs(o.vy||0),.1,7)));
  const direction=o.airDirection||0;
  return {
@@ -24,6 +25,7 @@ export function flightAt(o){
   compress:load*7.3+land*8.6,
   pitch:.13*load+.16*land+air*(.083*direction+.065*Math.tanh((o.vy||0)*.26)),
   guard:.21*load+.22*land-.29*air+.13*tuck,
+  sweep:air*Math.tanh((o.vy||0)*.24),
  };
 }
 
