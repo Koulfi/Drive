@@ -1,3 +1,4 @@
+import { prepareVoices } from './voices.js';
 import { createMenu } from './menu.js';
 import { createMobileUI } from './mobile.js';
 import { TeamMatch } from './team.js';
@@ -44,11 +45,17 @@ const mobile = createMobileUI({screen:document.getElementById('screen'),getScene
   onAction:()=>{if(G.scene==='mini')startMini();else if(G.mode==='training')input.taps.add('KeyR');else if(isTeam())input.taps.add('KeyT');}
 });
 function go(scene) {
+ if(scene==='title'||scene==='mode'){
+  for(const side of [-1,1])audio.voices.stop(side);
+ }
  G.scene=scene;G.t=0;G.cursor=0;G.wait=0;syncUI();
  if(scene==='vs'){
   G.arena=pickStage();G.loaded=false;G.skip=false;
   const cast=isTeam()?G.picks.flat():G.sel;
-  const loading=Promise.all([preparation,matchArt(cast.map(i=>CHARS[i].id),G.arena.id)]);
+  const ids=cast.map(i=>CHARS[i].id);
+  // A slow audio transfer must not hold up the match.
+  prepareVoices(ids);
+  const loading=Promise.all([preparation,matchArt(ids,G.arena.id)]);
   G.loading=loading;
   loading.then(()=>{if(G.loading===loading)G.loaded=true;});
  }
@@ -97,7 +104,7 @@ function syncUI() {
   document.getElementById('mini-tools').hidden = G.scene !== 'mini';
   document.getElementById('training-tools').hidden = !(G.scene === 'fight' && G.mode === 'training');
 }
-const menu=createMenu({audio,input,launch,getCharacter:()=>CHARS[G.sel[0]],home:()=>{
+const menu=createMenu({audio,input,launch,characters:CHARS,getCharacter:()=>CHARS[G.sel[0]],home:()=>{
  input.reset();audio.music(false);G.result=null;go('mode');window.scrollTo(0,0);
 }});
 document.getElementById('difficulty').onchange=e=>G.level=Number(e.target.value);

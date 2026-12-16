@@ -25,7 +25,7 @@ export class Score {
   this.c=c;this.select(index);
   this.bus=c.createGain(); this.bus.gain.value=this.volume*.8;
   const comp=c.createDynamicsCompressor(); comp.threshold.value=-16;comp.ratio.value=4;
-  this.bus.connect(comp).connect(this.sound.out);
+  this.bus.connect(comp).connect(this.sound.musicOut||this.sound.out);
   this.delay=c.createDelay(.8);this.delay.delayTime.value=60/this.theme.bpm*.75;
   const feedback=c.createGain();feedback.gain.value=.28;
   const wet=c.createGain();wet.gain.value=.18;

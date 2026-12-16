@@ -1,27 +1,42 @@
 import assert from 'node:assert/strict';
 import {CHARS} from '../src/chars.js';
 import {Score,THEMES} from '../src/music.js';
-import {voices,vocalSample,voiceRate} from '../src/voices.js';
+import {readFile} from 'node:fs/promises';
+import {voices,cues,variants,VocalBank,loadVoice} from '../src/voices.js';
+import {clips} from '../src/vocal-clips.js';
 
-const profiles=new Set(),themes=new Set();
+const profiles=new Set(),themes=new Set(),used=new Set();
 let count=0;
+const bank=new VocalBank();
+globalThis.fetch=async url=>{
+ const data=await readFile(url);
+ return {ok:true,arrayBuffer:async()=>data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)};
+};
 for(const {id} of CHARS){
  assert.ok(voices[id],id);
  profiles.add(voices[id].join('/'));
- for(const kind of ['effort','strike','special','fury','hurt','ko','win']){
-  const data=vocalSample(id,kind);
-  assert.ok(data.length>voiceRate*.1&&data.length<voiceRate);
-  assert.ok(Math.abs(data[0])+Math.abs(data.at(-1))<.001);
-  let peak=0,energy=0;
-  for(const sample of data){
-   peak=Math.max(peak,Math.abs(sample));
-   energy+=sample*sample;
+ const pcm=await loadVoice(id),pack=voices[id][0];
+ for(const kind of cues){
+  const pool=variants(id,kind);
+  assert.ok(new Set(pool).size>=2);
+  assert.notEqual(bank.choose(id,kind,1),bank.choose(id,kind,1));
+  for(const take of pool){
+   const [start,n]=clips[pack][take],samples=pcm.subarray(start,start+n);
+   assert.equal(samples.length,n);
+   assert.ok(n>2400&&n<28800);
+   assert.equal(samples[0],0);
+   assert.equal(samples.at(-1),0);
+   if(used.has(pack+take))continue;
+   used.add(pack+take);
+   const rms=Math.sqrt(samples.reduce((sum,v)=>sum+(v/32768)**2,0)/n);
+   assert.ok(rms>.065&&rms<.16,pack+' '+take);
   }
-  assert.ok(peak>.8&&peak<.9&&energy/data.length>.001,id+' '+kind);
   count++;
  }
 }
 assert.equal(profiles.size,CHARS.length);
+assert.equal(used.size,Object.values(clips).reduce((n,p)=>n+Object.keys(p).length,0));
+console.log('✓',used.size,'prises humaines sans écrêtage, avec variantes pour chaque réaction');
 const score=new Score({});
 for(let i=0;i<27;i++){
  score.select(i);

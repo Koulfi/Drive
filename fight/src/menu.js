@@ -1,7 +1,10 @@
 const $=id=>document.getElementById(id);
-export function createMenu({audio,input,launch,home,getCharacter}){
+export function createMenu({audio,input,launch,home,characters,getCharacter}){
  const choices=[...document.querySelectorAll('#lobby [data-mode]')];
  const options=$('options'),guide=$('guide'),listen=$('listen');
+ const cast=$('voice-cast'),cue=$('voice-cue');
+ for(const ch of characters)cast.add(new Option(ch.name,ch.id));
+ const audition=()=>characters[cast.selectedIndex]||getCharacter();
  let cursor=0,preview=false;
  function select(i,play=false){
   if(i===cursor)return;
@@ -26,12 +29,13 @@ export function createMenu({audio,input,launch,home,getCharacter}){
  function open(dialog){
   // A preview must never replace the soundtrack of a running match.
   listen.hidden=['fight','mini'].includes(document.body.dataset.scene);
+  if(dialog===options)cast.value=getCharacter().id;
   input.reset();dialog.showModal();
  }
  $('options-open').onclick=()=>open(options);
  $('guide-open').onclick=()=>open(guide);
  for(const dialog of [guide,options]){
-  dialog.onclose=()=>{stopPreview();input.reset();document.activeElement?.blur();};
+  dialog.onclose=()=>{stopPreview();audio.voices.stop(0);input.reset();document.activeElement?.blur();};
   dialog.onclick=e=>{
    if(e.target!==dialog)return;
    const r=dialog.getBoundingClientRect();
@@ -50,7 +54,7 @@ export function createMenu({audio,input,launch,home,getCharacter}){
   slider.onchange=()=>{
    try{localStorage.setItem('furie98.'+name,slider.value);}catch{}
    if(name==='fx')audio.play('hitL');
-   if(name==='voice')audio.voice(getCharacter(),'strike',0);
+   if(name==='voice')audio.voice(audition(),cue.value,0);
   };
  }
  function enable(){if(audio.muted)audio.toggleMute();else if(!audio.ready)audio.init();}
@@ -60,7 +64,7 @@ export function createMenu({audio,input,launch,home,getCharacter}){
   preview=true;listen.textContent='Arrêter la musique';
  };
  $('arena').onchange=()=>{if(preview)audio.music(true,Math.max(0,+$('arena').value));};
- $('voice-test').onclick=()=>{enable();audio.voice(getCharacter(),'special',0);};
+ $('voice-test').onclick=()=>{enable();audio.voice(audition(),cue.value,0);};
  const dodge=document.querySelector('[data-k=dodge]'),hint=dodge.querySelector('small');
  function updateDodge(match){
   const msg=match.phase==='fight'?match.f[0].dodgeStatus:'Attente';

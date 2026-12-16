@@ -156,7 +156,7 @@ export class Match {
       const blocked = this.hit(att, def, hb.h, x, y, false);att.confirmHit=!blocked;
       const m = att.move;
       if (blocked && m && m.type === 'rush' && m.every >= 30) att.f = m.s + m.dur[att.strong];
-      if (m && m.type === 'dive') { att.move = null; att.set('jump', 4); att.vy = 4.8; att.vx = -att.facing * 1.5; att.airAtk = true; att.jumpRel = 0; } // rebond
+      if (m && m.type === 'dive') { att.releaseMotion(att.f); att.move = null; att.set('jump', 4); att.vy = 4.8; att.vx = -att.facing * 1.5; att.airAtk = true; att.jumpRel = 0; } // rebond
     }
 
     // Projectiles
@@ -236,14 +236,14 @@ export class Match {
     if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     if(def.hp<=0||heavy||def.comboT===0)this.vocal(def,def.hp<=0?'ko':'hurt');
-    this.hitstop = Math.min(h.hitstop||5,h.fury?10:heavy?6:3);
+    this.hitstop = Math.min(h.hitstop||5,h.fury?8:heavy?5:2);
     if (heavy) this.shake(5);
     return false;
   }
 
   // ---------- Rendu ----------
   draw(ctx, alpha=1) {
-    const sx = this.shakeT > 0 ? ((this.t & 1) ? 1 : -1) * Math.ceil(this.shakeT / 3) : 0;
+    const sx = this.shakeT>0 ? Math.sin((this.t+alpha)*1.46)*(this.shakeT+1-alpha)*.32 : 0;
     const blend=this.frozen||this.hitstop>0||this.superT>0?1:alpha;
     const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
     this.stage.draw(ctx, cam, this.t+alpha, this.viewW);

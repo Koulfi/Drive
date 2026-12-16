@@ -50,8 +50,8 @@ export function releaseAt(from,frame,startup){
  return pose;
 }
 export function normalKind(m){
- if(!m||m.type||m.air||m.crouch||m.throw)return null;
- const pose=m.pose?.[1];
+ if(!m||m.type||m.air||m.throw)return null;
+ const pose=m.pose?.[1]?.replace(/^c/,'');
  return ['lp','hp','lk','hk'].includes(pose)?pose:null;
 }
 // Sample one continuous motion, including reversals and cancels. No pose

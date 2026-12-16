@@ -18,9 +18,9 @@ Les images du jeu ont été créées avec ImageGen intégré. Les fichiers WebP,
 
 Le menu donne directement accès aux cinq modes de combat et aux trois défis. L’illustration d’accueil originale réunit Akio et Nyx. Barlow Condensed et Inter sont hébergées dans `assets/fonts/` avec leurs licences OFL.
 
-Neuf compositions originales de 32 mesures se répartissent entre les 27 arènes. La musique change d’intensité quand la vie baisse. Chaque combattant possède un profil vocal synthétisé et sept réactions, de l’effort au cri de victoire. La synthèse Web Audio fonctionne localement.
+Neuf compositions originales de 32 mesures se répartissent entre les 27 arènes. La musique change d’intensité quand la vie baisse. Les 32 profils utilisent 141 extraits de huit enregistrements humains. Les prises alternent selon le combattant et l’action. Le jeu charge les voix des participants pendant la présentation et réduit brièvement le niveau de la musique sous les cris les plus marqués. Les fichiers sont hébergés avec le jeu. Voir les [interprètes, sources et licences](assets/voices/credits.html).
 
-Dans **Réglages**, choisissez une arène pour écouter son thème et testez la voix du personnage sélectionné. Les volumes de la musique, des effets et des voix sont indépendants et mémorisés dans le navigateur.
+Dans **Réglages**, choisissez une arène pour écouter son thème et choisissez un combattant et une réaction, puis appuyez sur **Tester la voix**. Un nouvel appui permet d’entendre une autre prise. Les volumes de la musique, des effets et des voix sont indépendants et mémorisés dans le navigateur.
 
 ## Commandes
 
@@ -99,10 +99,18 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 - **Enchaînements** : léger vers lourd sur contact, puis spécial ; certaines techniques confirmées peuvent être annulées en furie. Un coup dans le vide n’ouvre pas d’enchaînement. Les spéciaux lancés dans le vide ne donnent plus d’énergie gratuite.
 - **Réactivité** : les appuis brefs pendant les pauses d’impact restent en mémoire. L’entraînement affiche les dégâts du dernier enchaînement. L’ordinateur peut esquiver, punir une récupération et utiliser les soins lorsqu’ils sont utiles.
 
+## Enchaînements
+
+Après un direct léger, saisissez le poing fort ou le pied fort puis le spécial, en conservant la direction voulue au moment de presser le bouton. Le jeu mémorise ces appuis pendant la pause d’impact. Le pied haut peut déboucher sur un spécial s’il a touché l’adversaire. S’il est bloqué ou frappe dans le vide, il faut terminer la récupération.
+
+La marche, les appuis bas, les frappes et la garde utilisent les mêmes articulations. Les réceptions et les rebonds prolongent brièvement le mouvement des membres.
+
 ## Vérifications complémentaires
 
+- `node --experimental-default-type=module tests/chains.mjs` vérifie les transitions et les enchaînements en match pour les 32 combattants.
+
 - `node --experimental-default-type=module tests/responsiveness.mjs` contrôle les appuis très brefs, les pauses d’impact, les directions d’esquive, la recharge, les vitesses de marche et les transitions en plein saut.
-- `node --experimental-default-type=module tests/soundtrack.mjs` vérifie les 224 vocalisations et les neuf thèmes aux deux intensités.
+- `node --experimental-default-type=module tests/soundtrack.mjs` vérifie les 141 prises pour les 224 combinaisons de combattant et de réaction et les neuf thèmes aux deux intensités.
 
 - `node --experimental-default-type=module tests/cinema.mjs` contrôle les appuis, les arrêts au mur, les objets, les trajectoires et les trois tempos.
 - `node --experimental-default-type=module tests/combat.mjs` contrôle les profils et les transitions de pose.
@@ -110,7 +118,7 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 - `node --experimental-default-type=module tests/movement.mjs` vérifie le cycle des bras, les transitions, le retour en garde et le bouclier.
 - `node --experimental-default-type=module tests/flight.mjs` échantillonne les 256 techniques à deux puissances et contrôle les trois directions du saut.
 - `node --experimental-default-type=module tests/audio.mjs` simule refus, interruptions, reprise et mode muet. [Le test sonore](tests/audio.html) mesure le signal musical avant et après suspension du navigateur.
-- [Le studio des techniques](tests/techniques.html) présente les sauts, les spéciaux et les furies à trois vitesses ou sur une planche de vingt poses, avec et sans effets.
+- [Le studio des techniques](tests/techniques.html) présente les enchaînements, les balayages, les sauts, les spéciaux et les furies à trois vitesses ou sur une planche de vingt poses, avec et sans effets.
 - [Le décomposé des mouvements](tests/movement.html) permet de choisir un personnage et de revoir la marche et les coups à vitesse normale, à mi-vitesse ou au quart de la vitesse.
 - `tests/natural.html` contrôle le détourage, les 1 280 poses, les règles de combat et la variation visible des 27 décors.
 - `tests/refonte.html` et `tests/expansion.html` contrôlent les techniques, les relais et les défis.

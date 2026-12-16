@@ -154,7 +154,13 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
   <label>Musique<input id="music-volume" aria-label="Volume de la musique" type="range" min="0" max="100" value="70"><output>70</output></label>
   <label>Bruitages<input id="fx-volume" aria-label="Volume des bruitages" type="range" min="0" max="100" value="80"><output>80</output></label>
   <label>Voix<input id="voice-volume" aria-label="Volume des voix" type="range" min="0" max="100" value="85"><output>85</output></label>
+  <label>Combattant à écouter<select id="voice-cast"></select></label>
+  <label>Réplique<select id="voice-cue">
+   <option value="special">Coup spécial</option><option value="effort">Effort</option><option value="strike">Frappe forte</option>
+   <option value="fury">Furie</option><option value="hurt">Impact</option><option value="ko">K.-O.</option><option value="win">Victoire</option>
+  </select></label>
   <div class="test-audio"><button id="listen">Écouter le thème</button><button id="voice-test">Tester la voix</button></div>
+  <a class="voice-credits" href="./assets/voices/credits.html" target="_blank" rel="noopener">Interprètes et licences des voix ↗</a>
  </div>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">

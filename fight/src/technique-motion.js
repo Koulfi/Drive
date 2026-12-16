@@ -41,17 +41,67 @@ export function turnAt(m,age,duration){
  return a-.12*Math.sin(2*a);
 }
 
+// A cancel is a transfer of the joint targets, never a crossfade of images.
+// Release the old limb over the wind-up, with time to fold before a repeat.
+function connect(p,from,f,s){
+ if(!from)return p;
+ const duration=Math.min(6,Math.max(1,s*.84));
+ const u=ramp(f,0,duration);
+ for(const key in p){
+  let a=from[key]??0;
+  if(key==='turn'&&a)a=-((tau-a%tau)%tau);
+  const retract=(key==='punch'||key==='extension')&&a>.1;
+  p[key]=mix(a,p[key],retract?ramp(f,0,duration*.75):u);
+ }
+ return p;
+}
+function normal(m,f,kind,link){
+ const p={...neutral(),...strikeAt(m,f)};
+ const knee=kind==='hk'||kind==='lk',hard=kind==='hp'||kind==='hk';
+ const force=hard?1:.64;
+ const hip=pulse(f,0,m.s*.8,m.s+m.a*.45,m.s+m.a+m.r*.83);
+ // The hip starts the motion, the shoulder follows, then the wrist recovers.
+ const shoulder=pulse(f,m.s*.17,m.s,m.s+m.a*.6,m.s+m.a+m.r*.72);
+ p.dx=force*(hip*1.35-p.load*1.65-p.recoil*.73);
+ p.lean=force*(knee?-.045:.05)*shoulder;
+ p.guard=force*((knee?.26:-.18)*shoulder+.12*p.recoil);
+ p.shoulder=force*(.31*p.load-.17*hip+.08*p.recoil);
+ p.wrist=force*(-.29*p.load+.16*p.recoil);
+ if(m.crouch){
+  if(knee){
+   p.down=.61*hip;p.sink=(hard?4:2)*hip;p.high=0;
+   p.lean+=.095*hip;p.dx+=2.1*hip;
+  }else if(hard){
+   p.sink=-9*hip;p.lean-=.14*shoulder;
+   p.aim=-1.05*shoulder;
+  }else p.aim=.22*shoulder;
+ }
+ return connect(p,link,f,m.s);
+}
+export function residual(pose,age,duration=6){
+ if(!pose||age>=duration)return null;
+ const p=neutral();
+ for(const key in p){
+  // Let the extremities finish just after the weight shifts back to centre.
+  const span=['wrist','guard','punch','extension','chamber'].includes(key)?duration:duration*.86;
+  p[key]=(pose[key]||0)*(1-ramp(age,0,span));
+ }
+ return p;
+}
 export function techniqueAt(o){
  const m=o.move,f=Math.max(0,(o.frame??0)+(o.alpha??0));
- if(o.state!=='attack'||!m)return null;
- if(normalKind(m))return {...neutral(),...strikeAt(m,f,o.link)};
+ if(o.state!=='attack'||!m||o.phase===2)return residual(o.tail,o.tailAge);
+ const kind=normalKind(m);
+ if(kind)return normal(m,f,kind,o.link);
  if(!m.type&&!m.air)return null;
  const p=neutral(),s=m.s,age=f-s,duration=m.dur?.[o.strong||0]??m.a??0;
- if(o.phase===2)return p;
+
  const loading=pulse(f,0,s*.53,s*.53,s),recovery=ramp(age,duration,duration+m.r);
  const power=m.fury?1.18:1;
  const airborne=m.air||m.type==='rise';
- const ground=airborne&&age>=0&&o.vy<=0?ramp(o.height??60,0,38):1;
+ // Ease the limbs down during descent. Keep a little extension to absorb
+ // into the first planted frames, especially on a fast descending kick.
+ const ground=airborne&&o.vy<=0?.27+.73*ramp(o.height??60,0,44):1;
  if(m.type==='proj'){
   const last=((m.shots||1)-1)*(m.interval||0);
   let throwArm=0;
@@ -127,13 +177,6 @@ export function techniqueAt(o){
   p.sink=(m.heal?-2:6)*hold;p.lean=hold*(m.heal?-.075:.11);
   p.shoulder=-.35*hold;p.wrist=-.54*hold;p.guard=-.38*hold;
  }else return null;
- const u=o.link?ramp(f,0,Math.min(5,s*.8)):1;
- for(const key in p){
-  let from=o.link?.[key]??0;
-  // A cancelled spin continues toward the next stance. Never replay several
-  // completed turns backwards in the few frames allowed for the link.
-  if(key==='turn'&&from)from=-((tau-from%tau)%tau);
-  p[key]=mix(from,p[key]*ground,u);
- }
- return p;
+ if(ground!==1&&!(m.type==='rise'&&age<0))for(const key in p)p[key]*=ground;
+ return connect(p,o.link,f,s);
 }

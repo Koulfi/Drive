@@ -31,7 +31,20 @@ function reset(){
  match.phase='fight';match.training=true;f.meter=100;tick=0;
  if(move&&!move.air)f.start(move,1,match);
 }
+const chains={
+ low:{label:'Direct bas → uppercut',length:40,inputs:{4:{a:true},9:{b:true}},hold:19},
+ sweep:{label:'Balayage → garde',length:45,inputs:{6:{d:true}},hold:24},
+ sequence:{label:'Direct → pied haut → spécial',length:60,inputs:{2:{a:true},6:{d:true},16:{sp:true}}},
+};
 function advance(){
+ const chain=chains[action.value];
+ if(chain){
+  // The target is hidden in this solo view. Simulate a confirmed contact
+  // to let the regular command parser drive the same links as a live match.
+  if(f.move&&f.f===f.move.s)f.confirm=f.confirmHit=true;
+  match.step({down:tick<chain.hold,...chain.inputs[tick]},{});tick++;
+  return;
+ }
  const jump=!move||move.air;
  if(move?.air&&tick===12)f.start(move,1,match);
  match.step(jump&&tick===0?{up:true,right:action.value!=='back',left:action.value==='back'}:{},{});
@@ -45,8 +58,8 @@ function subject(cam,alpha,fx){
 }
 function contactSheet(){
  reset();canvas.width=1600;canvas.height=1050;
- const airborne=!move||move.air||move.type==='rise';
- const span=move?.spin?move.s+move.dur[1]+move.r:limit-9;
+ const airborne=!chains[action.value]&&(!move||move.air||move.type==='rise');
+ const span=chains[action.value]?limit-5:move?.spin?move.s+move.dur[1]+move.r:limit-9;
  for(let i=0;i<20;i++){
   const time=span*i/19;
   while(tick<Math.ceil(time))advance();
@@ -67,13 +80,14 @@ function begin(){
 }
 function choose(){
  move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
- limit=!move?54:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16;
+ limit=chains[action.value]?.length??(!move?54:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
  begin();
 }
 async function load(){
  const request=++job;ready=false;out.textContent='Chargement…';ch=CHARS[who.selectedIndex];
  stage=stages.find(s=>s.id===(ch.homeStage||base[who.selectedIndex]))||stages[0];
  action.replaceChildren(new Option('Saut avant','jump'),new Option('Saut arrière','back'));
+ for(const [key,c] of Object.entries(chains))action.add(new Option(c.label,key));
  [...ch.specials,ch.super,ch.super2].forEach((m,i)=>action.add(new Option((i>5?'Furie · ':'')+m.name,String(i))));
  action.value=ch.id==='akio'?'1':'0';
  await matchArt([ch.id],stage.id);if(request===job)choose();

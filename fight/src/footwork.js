@@ -1,7 +1,8 @@
-import {guardAt,keepBody,normalKind,splitGuard} from './guard.js';
+import {guardAt,keepBody,splitGuard} from './guard.js';
 import {flightAt,techniqueAt} from './technique-motion.js';
 /** Fighting shuffle. Stride and contact are in world units, independent of display Hz. */
 const tau=2*Math.PI;
+const clamp=u=>Math.min(1,Math.max(0,u));
 const ease=u=>u*u*(3-2*u);
 const wrap=p=>p-Math.floor(p);
 const mix=(a,b,k)=>a+(b-a)*k;
@@ -147,6 +148,11 @@ function drawGuard(g,rig,centre,torso,motion,scale){
   const sleeve=mix(length(shoulder,far),armLength,u);
   const cuff=mix(Math.max(.69*foreLength,length(far,hand)+2.25/scale),foreLength,u);
   const elbow=endpoint(shoulder,lift,sleeve),zero={x:0,y:0};
+  if(motion.punch>0){
+   const knuckle=endpoint(elbow,reach,cuff),a=motion.lean;
+   const x=(knuckle.x-centre.x)*motion.profile,y=knuckle.y-centre.y;
+   motion.fist={x:torso.x+x*Math.cos(a)-y*Math.sin(a),y:torso.y+x*Math.sin(a)+y*Math.cos(a)};
+  }
   paint(g,upper,zero,shoulder,lift,0,sleeve/armLength);
   paint(g,fore,zero,elbow,reach,0,cuff/foreLength);
  }
@@ -155,10 +161,10 @@ function drawGuard(g,rig,centre,torso,motion,scale){
  g.restore();
 }
 export function drawFootwork(g,frame,ch,o,pose){
- const attacking=o.state==='attack',kind=attacking&&normalKind(o.move);
+ const attacking=o.state==='attack';
  const move=techniqueAt(o);
  if(attacking&&!move&&pose!==0)return false;
- if(ch.id==='chiron'&&(kind==='hk'||kind==='lk'))return false;
+
  const rig=frame.rig;if(!rig)return false;
  const {legs,horse}=rig,{h,w,scale}=frame;
  const air=flightAt(o);
@@ -177,6 +183,21 @@ export function drawFootwork(g,frame,ch,o,pose){
  motion.near+=.24*air.sweep-.35*evade;
  motion.wrist-=.34*air.sweep+.38*evade;
  motion.shoulder-=.28*air.sweep+.4*evade;
+ // Shift onto the bent supporting leg before reaching low. This weight
+ // is continuous through a chain, including a crouching jab into a special.
+ const low=o.low??(o.crouching||o.state==='crouch'?1:0);
+ motion.sink+=low*(horse?6.5:15.5);
+ motion.dx-=low*1.45;motion.lean+=low*.16;motion.near-=.18*low;
+ motion.shoulder-=.12*low;motion.wrist+=.09*low;
+ if(o.state==='hit'||o.state==='blockstun'){
+  const blocked=o.state==='blockstun',body=o.hitPose==='hitLo'||o.hitPose==='hitC';
+  const absorb=(.58+.42*ease(Math.min(1,Math.max(0,age/2))))*ease(Math.min(1,Math.max(0,(o.stun??6)/6)));
+  motion.dx-=(blocked?2:3.6)*absorb;
+  motion.sink+=(blocked?2.8:body?5.4:1.6)*absorb;
+  motion.lean+=(blocked?-.085:body?.25:-.29)*absorb;
+  motion.near+=(blocked?-.61:.39)*absorb;
+  motion.wrist-=(blocked?.43:.24)*absorb;motion.shoulder+=(blocked?.14:.47)*absorb;
+ }
  const spin=move?.spin||0,turn=move?.turn||0,across=Math.cos(turn),depth=Math.sin(turn);
  motion.dx+=(move?.dx||0)+air.direction*air.air*1.1;
  motion.sink+=air.compress+(move?.sink||0);
@@ -216,7 +237,7 @@ export function drawFootwork(g,frame,ch,o,pose){
   let toe=step.lift*weight*(o.backward?-.08:.085)+.16*depth*spin;
   // Compress against the planted ankle, then free the two knees at
   // different rates. The rear heel comes up behind the pelvis at the apex.
-  const compression=Math.min(1,air.compress/7+(move?.sink||0)/12+evade);
+  const compression=clamp(air.compress/7+(move?.sink||0)/12+evade+low);
   if(compression>0&&!horse){
    const bendKnee=kneeAt(pivot,foot,upper,lower,fwd?1:bend);
    mid.x=mix(mid.x,bendKnee.x,compression*.72);mid.y=mix(mid.y,bendKnee.y,compression*.72);
@@ -261,6 +282,7 @@ export function drawFootwork(g,frame,ch,o,pose){
     toe=mix(toe,-1.03*across+.33*depth,spin);
    }
   }
+  if(fwd&&move?.chamber)motion.foot=foot;
   const shinAngle=angle(knee,ankle),thighAngle=angle(hip,knee);
   paint(g,leg.shin,knee,mid,angle(mid,foot)-shinAngle,shinAngle,length(mid,foot)/lower);
   if(spin&&fwd&&across<0){
@@ -270,5 +292,9 @@ export function drawFootwork(g,frame,ch,o,pose){
   paint(g,leg.thigh,hip,pivot,angle(pivot,mid)-thighAngle,thighAngle,length(pivot,mid)/upper);
  }
  drawGuard(g,rig,centre,torso,motion,scale);
+ if(o.move?.trail&&!o.move.type){
+  const pt=o.move.limb?.startsWith('f')?motion.foot:motion.fist;
+  if(pt)o.contact={x:(pt.x+frame.offset)*ratio*.5,y:(pt.y-h)*ratio*.5};
+ }
  g.restore();return true;
 }

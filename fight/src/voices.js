@@ -1,97 +1,113 @@
-/** Original nonverbal battle cries. No speech engine, downloads or permissions.
- * Each profile sets pitch, vocal tract scale, roughness and vowel onset. */
+import {clips} from './vocal-clips.js';
+
+// Unvoiced breaths, accented strikes, techniques, finishers, hits, KOs, victories.
+// Keep each role within a single recording session so its timbre stays consistent.
+export const cues=['effort','strike','special','fury','hurt','ko','win'];
+const takes={
+ baggo:[[6,7,18,1,14],[0,2,3,10,12,22],[9,4,15,20],[16,9,4],[17,13,23,21],[16,13,2],[4,12,9]],
+ batec:[[1,2,4,5,12],[0,3,7,8,11],[6,9,14,15],[18,6,16],[19,20,21,17],[18,10,8],[6,14,13]],
+ halgrimm:[[7,5,4],[1,2,4],[3,0,2],[6,0],[4,5,7],[3,6],[0,2]],
+ bosch:[[20,21,11,29],[12,15,23,24,32],[13,16,19,25,33],[14,17,28,34],[5,22,31,38],[35,36,39,40],[3,4,6,7,18,41]],
+ martian:[[0,1,3,5],[2,6,11],[4,7,8],[8,4],[0,2,5],[7,4],[6,8]],
+ volonda:[[5,8,10,20,30],[4,7,11,12,21],[9,13,14,15,22],[25,29,9],[18,19,23,24],[25,13,29],[31,32,34]],
+ ame:[[1,4,5,9,19],[0,13,15,16,25],[3,14,21,24],[2,6,17],[22,23,25,13],[14,6,2],[3,21,24]],
+ sky:[[0,1,3],[2,5,1],[2,4],[4,5],[0,3,5],[4,2],[5,1]]
+};
+// Performer, playback ratio, presence in dB. Small changes preserve natural diction.
 export const voices={
- akio:[152,1,.21,1],shen:[118,.94,.13,2],jules:[132,1.02,.27,0],deon:[106,.89,.24,2],
- kage:[128,.97,.34,1],aran:[141,.99,.14,0],victor:[112,.92,.16,2],nova:[174,1.05,.11,1],
- orion:[135,.93,.14,2],elise:[254,1.17,.05,1],ace:[230,1.12,.14,0],iris:[215,1.09,.08,2],
- volt:[185,1.04,.34,0],pip:[201,1.11,.22,1],razor:[126,.96,.41,0],zeta:[296,1.24,.2,2],
- kick:[163,1.03,.22,1],riley:[234,1.14,.18,0],maya:[211,1.12,.1,1],lyra:[201,1.07,.19,2],
- nyx:[188,1.04,.36,0],scarlet:[224,1.1,.12,1],diya:[244,1.13,.15,2],amina:[183,1,.2,0],
- pixel:[271,1.21,.09,1],ada:[239,1.17,.07,2],verse:[115,.9,.29,0],skye:[264,1.19,.12,1],
- morrigan:[194,1.05,.19,2],nora:[221,1.15,.06,0],chiron:[96,.85,.31,0],bront:[78,.79,.52,2]
+ akio:['baggo',1,1],shen:['halgrimm',.98,-1],jules:['batec',.94,1],deon:['bosch',.92,-2],
+ kage:['bosch',.97,1],aran:['halgrimm',1.045,1],victor:['baggo',.925,-2],nova:['batec',1.055,2],
+ orion:['baggo',.97,-3],elise:['sky',1,1],ace:['volonda',1.03,1],iris:['ame',.955,-1],
+ volt:['batec',1.02,1],pip:['bosch',1.095,2],razor:['baggo',.95,2],zeta:['martian',1.12,2],
+ kick:['baggo',1.055,1],riley:['sky',1.04,1],maya:['martian',.975,0],lyra:['volonda',.995,1],
+ nyx:['volonda',.91,2],scarlet:['ame',.98,1],diya:['sky',1.025,-1],amina:['volonda',.935,-1],
+ pixel:['martian',1.055,1],ada:['ame',1,0],verse:['bosch',.94,1],skye:['sky',1.075,2],
+ morrigan:['ame',.895,-2],nora:['martian',.935,-1],chiron:['halgrimm',.88,-1],bront:['bosch',.795,-3]
 };
-const vowels=[
- [580,1770,2460,3390],[330,2160,2830,3600],[390,810,2200,3150],
- [840,1260,2620,3480],[580,940,2420,3300],[470,1460,2310,3080]
-];
-const calls={
- effort:[.145,1.43,1.02,5,4],strike:[.232,1.61,1.03,0,3],
- special:[.375,1.75,1.13,null,3],fury:[.59,1.93,1.16,null,3],
- hurt:[.21,1.24,.74,3,5],ko:[.64,1.52,.62,3,4],win:[.43,1.58,1.36,2,0]
-};
-const tau=Math.PI*2;
-const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-export const voiceRate=24000;
-export function vocalSample(id,kind){
- const [pitch,scale,grit,onset]=voices[id]||voices.akio;
- const [duration,top,end,from,to]=calls[kind];
- const pain=kind==='hurt'||kind==='ko',long=duration>.3;
- const samples=new Float32Array(Math.round(voiceRate*duration));
- const f0=vowels[from??onset],f1=vowels[to],count=samples.length;
- // Four parallel, damped resonances. Update the coefficients at sub-millisecond
- // intervals as the mouth opens, rather than holding a static oscillator chord.
- const filters=[95,125,190,275].map((bw,i)=>{
-  const r=Math.exp(-Math.PI*bw/voiceRate);
-  return {x:0,y:0,a:0,b:r*r,r,gain:(1-r)*[1,.68,.39,.2][i]};
- });
- let phase=0,cycle=0,pressure=0,previous=0,peak=.001,seed=Math.round(pitch*643+count);
- const noise=()=>((seed=Math.imul(seed,1664525)+1013904223|0)/2147483648);
- for(let i=0;i<count;i++){
-  const u=i/count,t=i/voiceRate;
-  const open=smooth((u-(long?.08:0))/(pain?.71:long?.31:.28));
-  if(!(i%16))for(let j=0;j<4;j++){
-   const f=filters[j],hz=(f0[j]+(f1[j]-f0[j])*open)*scale*(1-.09*smooth((u-.71)/.29));
-   const omega=tau*hz/voiceRate;f.a=2*f.r*Math.cos(omega);f.level=f.gain*Math.sin(omega);
-  }
-  const swell=smooth(u/(pain?.04:.2)),fall=smooth((u-(long?.36:.2))/(long?.64:.8));
-  const hz=pitch*((.91+(top-.91)*swell)*(1-fall)+end*fall);
-  phase+=hz*(1+.022*Math.sin(t*37)+.012*Math.sin(161*t)+pressure)/voiceRate;
-  if(phase>=1){phase-=1;cycle++;pressure=noise()*(.022+grit*.12);}
-  const air=noise(),voice=smooth(t/(pain?.009:.031))*(1-smooth((u-.77)/.23));
-  const flow=phase<.4?.5-.5*Math.cos(Math.PI*phase/.4):phase<.63?Math.cos((phase-.4)*Math.PI/.46):0;
-  const glottis=(flow-previous)*voiceRate/(hz*5);previous=flow;
-  const pulse=glottis*voice*(1+(cycle%2?grit:-grit)+air*.08);
-  const input=pulse+air*(.09+grit*.18+.64*(1-voice));
-  let sample=0;
-  for(let j=0;j<4;j++){
-   const f=filters[j],y=f.a*f.x-f.b*f.y+input*f.level;
-   f.y=f.x;f.x=y;sample+=y;
-  }
-  const env=smooth(t/.009)*(1-smooth((u-(pain?.54:.68))/(pain?.46:.32)));
-  const rasp=1+grit*.45*Math.sin(205*t)+.06*Math.sin(59*t);
-  samples[i]=Math.tanh(sample*3.1)*env*rasp;
-  peak=Math.max(peak,Math.abs(samples[i]));
+const gainFor={effort:.56,strike:.77,special:.93,fury:1,hurt:.66,ko:.99,win:.91};
+const priority={effort:1,strike:2,hurt:3,special:4,fury:5,ko:6,win:5};
+const rate=24000;
+const banks=new Map();
+export function loadVoice(id){
+ const pack=voices[id][0];
+ if(!banks.has(pack)){
+  const loading=fetch(new URL('../assets/voices/'+pack+'.wav',import.meta.url))
+   .then(response=>{
+    if(!response.ok)throw Error('HTTP '+response.status);
+    return response.arrayBuffer();
+   }).then(data=>{
+    // Packs are canonical mono WAVs. Preserve the exact cut points even on a
+    // device that would resample decodeAudioData to 44.1 or 48 kHz.
+    const view=new DataView(data);
+    if(view.getUint32(24,true)!==rate||view.getUint16(22,true)!==1||
+       view.getUint16(34,true)!==16||view.getUint32(40,true)!==data.byteLength-44)throw Error('Format vocal invalide');
+    return new Int16Array(data,44);
+   }).catch(e=>{banks.delete(pack);console.warn('Voix indisponible',pack,e.message);return null;});
+  banks.set(pack,loading);
  }
- for(let i=0;i<count;i++)samples[i]*=.85/peak;
- return samples;
+ return banks.get(pack);
+}
+export function prepareVoices(ids){return Promise.all([...new Set(ids)].map(loadVoice));}
+export function variants(id,kind){
+ const pack=voices[id][0];
+ return takes[pack][cues.indexOf(kind)];
 }
 export class VocalBank{
- constructor(){this.cache=new Map();this.active=new Map();this.next=0;}
- buffer(c,id,kind){
-  const key=id+kind;
+ constructor(){this.cache=new Map();this.active=new Map();this.next=new Map();this.requests=new Map();}
+ choose(id,kind,side){
+  const pool=variants(id,kind),key=id+side+kind,last=this.active.get(side);
+  let i=this.next.get(key)??(Object.keys(voices).indexOf(id)+Math.abs(side))%pool.length;
+  if(last?.id===id&&last.take===pool[i])i=(i+1)%pool.length;
+  this.next.set(key,(i+1)%pool.length);
+  return pool[i];
+ }
+ buffer(ctx,pack,pcm,take){
+  const key=pack+'/'+take;
   if(!this.cache.has(key)){
-   const data=vocalSample(id,kind),b=c.createBuffer(1,data.length,voiceRate);
-   b.getChannelData(0).set(data);this.cache.set(key,b);
+   const [start,n]=clips[pack][take],buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0);
+   for(let i=0;i<n;i++)out[i]=pcm[start+i]/32768;
+   this.cache.set(key,buffer);
    if(this.cache.size>56)this.cache.delete(this.cache.keys().next().value);
   }
   return this.cache.get(key);
  }
- play(c,out,id,kind,side){
-  const t=c.currentTime,previous=this.active.get(side);
-  if(previous&&t<previous.until&&kind!=='ko'&&kind!=='fury')return;
-  const source=c.createBufferSource(),gain=c.createGain(),pan=c.createStereoPanner?.()||c.createGain();
-  if(pan.pan)pan.pan.value=side*.29;
-  source.buffer=this.buffer(c,id,kind);
-  source.playbackRate.value=[1.015,.954,1.048,.99][this.next++%4];
-  gain.gain.value=kind==='effort'?.44:kind==='hurt'?.55:.81;
-  source.connect(gain).connect(pan).connect(out);
-  const entry={source,until:t+Math.max(.275,source.buffer.duration*.91)};
-  if(previous){try{previous.source.stop(t+.008);}catch{}}
+ stop(side){
+  this.requests.delete(side);
+  const old=this.active.get(side);
+  if(!old)return;
+  this.active.delete(side);
+  const t=old.ctx.currentTime;
+  old.level.gain.cancelScheduledValues(t);
+  old.level.gain.setTargetAtTime(0,t,.006);
+  try{old.source.stop(t+.028);}catch{}
+ }
+ async play(ctx,out,id,kind,side){
+  const request={},at=ctx.currentTime;
+  const previous=this.active.get(side);
+  // One throat per fighter. Allow a confirmed heavy hit to replace a breath,
+  // but never interrupt a KO with a weak grunt.
+  if(side&&previous&&at<previous.until&&
+    (priority[kind]<priority[previous.kind]||kind===previous.kind&&at-previous.at<.16))return;
+  this.requests.set(side,request);
+  const pcm=await loadVoice(id),t=ctx.currentTime;
+  if(!pcm||ctx.state==='closed'||this.requests.get(side)!==request||(side&&t-at>.14))return;
+  const [pack,ratio,presence]=voices[id],take=this.choose(id,kind,side);
+  this.stop(side);
+  const source=ctx.createBufferSource(),level=ctx.createGain(),eq=ctx.createBiquadFilter();
+  const pan=ctx.createStereoPanner?.()||ctx.createGain();
+  if(pan.pan)pan.pan.value=side*.23;
+  source.buffer=this.buffer(ctx,pack,pcm,take);
+  source.playbackRate.value=ratio*(.987+Math.random()*.026);
+  eq.type='peaking';eq.frequency.value=2450;eq.Q.value=.75;eq.gain.value=presence;
+  level.gain.value=gainFor[kind];
+  source.connect(eq).connect(level).connect(pan).connect(out);
+  const entry={ctx,id,take,source,kind,level,at:t,until:t+.8*source.buffer.duration/source.playbackRate.value};
   this.active.set(side,entry);
   source.onended=()=>{
    if(this.active.get(side)===entry)this.active.delete(side);
-   source.disconnect();gain.disconnect();pan.disconnect();
+   for(const node of [source,eq,level,pan])node.disconnect();
   };
   source.start(t);
+  return entry;
  }
 }

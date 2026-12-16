@@ -24,8 +24,8 @@ try {
  const voiceContext=new OfflineAudioContext(2,24000,24000),voiceBus=voiceContext.createGain();
  voiceBus.gain.value=.5;voiceBus.connect(voiceContext.destination);
  const bank=new VocalBank();
- bank.play(voiceContext,voiceBus,'bront','fury',-1);
- bank.play(voiceContext,voiceBus,'ada','hurt',1);
+ await bank.play(voiceContext,voiceBus,'bront','fury',-1);
+ await bank.play(voiceContext,voiceBus,'ada','hurt',1);
  const duet=await voiceContext.startRendering();
  for(const side of [0,1]){
   const values=duet.getChannelData(side);

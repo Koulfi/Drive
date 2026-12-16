@@ -23,7 +23,15 @@ export class Sound {
       if(this.ctx)this.pending={ch,kind,side,at:performance.now()};
       return;
     }
-    this.voices.play(this.ctx,this.channels.voice,ch.id,kind,side);
+    const ctx=this.ctx;
+    this.voices.play(ctx,this.channels.voice,ch.id,kind,side).then(entry=>{
+      if(!entry||ctx!==this.ctx||!this.musicOn||kind==='effort'||kind==='hurt')return;
+      // Briefly clear space for the attack without changing the saved volume.
+      const level=this.musicOut.gain,t=ctx.currentTime;
+      level.cancelScheduledValues(t);
+      level.setTargetAtTime(kind==='fury'||kind==='ko'?.68:.82,t,.02);
+      level.setTargetAtTime(1,t+Math.min(.53,entry.source.buffer.duration*.68),.105);
+    }).catch(e=>console.warn('Lecture vocale indisponible',e.message));
   }
 
   // Keep the user's choice and the desired music independent of Web Audio's
@@ -59,6 +67,7 @@ export class Sound {
         const noise=c.createBuffer(1,c.sampleRate,c.sampleRate),d=noise.getChannelData(0);
         for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
         this.out=out;this.noiseBuf=noise;this.ctx=c;
+        this.musicOut=c.createGain();this.musicOut.connect(out);
         this.voices=new VocalBank();this.channels={};
         for(const [name,value] of Object.entries(this.levels)){
           const gain=c.createGain();gain.gain.value=value;gain.connect(out);this.channels[name]=gain;

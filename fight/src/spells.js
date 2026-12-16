@@ -158,9 +158,19 @@ export function drawTechnique(g,f,cam,floor,t,alpha=1){
   }
  }else if(m.type){
   contactLight(g,m,c,t,age,active,f.ch.scale);
- }else if(m.trail&&m.limb){
-  const kick=m.limb==='ff'||m.limb==='fb',phase=Math.min(1,age/Math.max(1,m.a||8)),cy=kick?0:-15;
-  g.strokeStyle=m.type?c[1]:'#fff0cd';g.globalAlpha=envelope*.6;g.lineWidth=1.2;g.beginPath();g.ellipse(5,cy,kick?43:35,kick?20:12,-.2,-1+phase*.6,.2+phase*.6);g.stroke();
+ }else if(m.trail&&f.contact){
+  // The actual animated wrist or ankle anchors the ribbon. A low sweep
+  // therefore stays near the ground, regardless of the character's build.
+  const kick=m.limb.startsWith('f'),low=m.lvl==='low',upper=m.crouch&&!kick;
+  const length=(low?26:kick?21:17)*f.ch.scale,bend=low?-3:upper?8:kick?5:1.6;
+  g.translate(f.contact.x,f.contact.y+45*f.ch.scale);
+  g.rotate(low?.025:upper?-1.03:m.air?.52:kick?-.38:-.08);
+  const trail=g.createLinearGradient(-length,0,4,0);
+  trail.addColorStop(0,'#ffefe000');trail.addColorStop(.8,'#ffedced4');trail.addColorStop(1,'#ffffff00');
+  g.fillStyle=trail;g.globalAlpha=envelope*.85;
+  g.beginPath();g.moveTo(-length,bend);
+  g.quadraticCurveTo(-length*.4,-3.1,4,0);
+  g.quadraticCurveTo(-length*.36,1.3,-length,bend);g.fill();
  }
  g.restore();
 }
