@@ -5,7 +5,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 function sequence(frames,at){const i=Math.min(frames.length-2,Math.max(0,Math.floor(at))),k=clamp(at-i);return [frames[i],frames[i+1],smooth(k)];}
 export function posePlan(o={}) {
- const t=(o.time||0)+(o.alpha||0),f=(o.frame||0)+(o.alpha||0),s=o.state,m=o.move;
+ const t=(o.time||0)+(o.alpha||0),f=Math.max(0,(o.frame||0)+(o.alpha||0)),s=o.state,m=o.move;
  if(!s||s==='idle')return [0,1,.5+.5*Math.sin(t*.055)];
  if(s==='walk')return [0,0,0]; // Continuous stance and stride are drawn by footwork.js.
  if(['dash','backdash','roll'].includes(s)){
@@ -27,20 +27,28 @@ export function posePlan(o={}) {
  if(s==='getup')return sequence(o.extended?[13,38,4,0]:[13,4,0],clamp(f/20)*(o.extended?3:2));
  if(s==='win')return [0,14,smooth(f/14)];
  if(s==='attack'&&m){
-  const rest=o.crouching?4:0,kick=['ff','fb'].includes(m.limb)||['lk','hk','jk','spin','slide','chk','clk'].includes(m.pose?.[1]);
+  const rest=o.crouching?4:m.air?5:0,kick=['ff','fb'].includes(m.limb)||['lk','hk','jk','spin','slide','chk','clk'].includes(m.pose?.[1]);
   if(m.type==='buff')return [0,m.heal?14:15,smooth(f/Math.max(1,m.s))];
-  if(o.phase===2)return [o.extended?38:4,rest,smooth(o.landProgress??.5)];
+  if(o.phase===2)return [o.extended?38:4,o.crouching?4:0,smooth(o.landProgress??.5)];
   if(o.extended&&m.spin){
    if(f<m.s)return sequence([rest,32,33],2*clamp(f/Math.max(1,m.s)));
    const age=f-m.s,dur=m.dur?.[o.strong||0]||m.a||20,period=m.every||8;
    if(age>=dur)return sequence([35,21,rest],2*clamp((age-dur)/Math.max(1,m.r)));
-   return sequence([33,34,9,35,32,33],5*(age%period)/period);
+   // Separate the pivot from the strike, avoiding the abrupt change of
+   // stance between the two unrelated full-extension kick illustrations.
+   return sequence([33,34,34,35,32,33],5*(age%period)/period);
   }
   if(o.extended&&m.type==='proj'){
    if(f<m.s)return sequence([rest,36,37,11],3*clamp(f/Math.max(1,m.s)));
    const age=f-m.s,last=((m.shots||1)-1)*(m.interval||0);
    if(age<last)return sequence([11,37,11],2*(age%m.interval)/m.interval);
    return sequence([11,37,19,rest],3*clamp((age-last-2)/Math.max(1,m.r-last-2)));
+  }
+  if(o.crouching&&kick){
+   // Stay low through the full sweep instead of flashing a standing knee.
+   const down=o.extended?38:4,hold=m.s+(m.a||3);
+   if(f<m.s)return sequence([4,down,23],2*clamp(f/m.s));
+   return sequence([23,down,4],2*clamp((f-hold)/Math.max(1,m.r)));
   }
   if(o.extended&&o.crouching&&!kick&&m.pose?.[1]!=='chp'){
    return f<m.s?[4,39,smooth(f/Math.max(1,m.s))]:[39,4,smooth((f-m.s-(m.a||3))/Math.max(1,m.r))];
@@ -63,7 +71,7 @@ export function posePlan(o={}) {
 /** Testable exposure selection. Crossfades are intentionally brief, with no anatomy warping. */
 export function exposure(a,b,k){return a===b?[a,a,0]:k<.32?[a,a,0]:k>.68?[b,b,0]:[a,b,smooth((k-.32)/.36)];}
 export function bodyMotion(o={}){
- const t=(o.time||0)+(o.alpha||0),f=(o.frame||0)+(o.alpha||0),m=o.move;
+ const t=(o.time||0)+(o.alpha||0),f=Math.max(0,(o.frame||0)+(o.alpha||0)),m=o.move;
  if(o.state==='idle'||!o.state)return {x:Math.sin(t*.026)*.35,y:Math.sin(t*.055)*.55,angle:Math.sin(t*.026)*.003};
  if(['walk','dash','backdash','roll'].includes(o.state)){const ph=(o.walkPhase||0)*Math.PI*2;return {x:0,y:-Math.abs(Math.sin(ph))*.8,angle:o.state==='dash'?.025:0};}
  if(o.state==='hit')return {x:-Math.exp(-f*.12)*2,y:0,angle:-Math.exp(-f*.12)*.025};

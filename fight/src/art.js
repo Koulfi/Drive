@@ -1,4 +1,4 @@
-import { drawFootwork } from './footwork.js';
+import { drawFootwork, makeRig } from './footwork.js';
 import { posePlan, exposure, bodyMotion } from './motion-art.js';
 import { NEW_FIGHTERS } from './content.js';
 // The lobby only needs headshots. A match decodes the chosen cast and one panorama.
@@ -28,6 +28,8 @@ async function loadFighter(id){
    // Chiron attacks forward with his front hooves. His rear kick faces away from the target.
    if(id==='chiron'){sheet.frames[9].strike=34;sheet.frames[20].strike=35;}
   }
+  // Finish all readback and joint preparation before the first live frame.
+  sheet.frames[0].rig=makeRig(sheet.frames[0],id,sheet.frames[7]);
   sheets.set(id,sheet);
  });
 }
@@ -125,7 +127,7 @@ function poseFor(sheet,o){
  // A long double exposure at full extension looks like an extra hand or foot.
  if(a!==b){
   const first=sheet.frames[a],second=sheet.frames[b];
-  if(o.move?.spin||Math.abs(first.w*first.scale-second.w*second.scale)>12||Math.abs(first.h*first.scale-second.h*second.scale)>12){
+  if(o.state==='attack'||Math.abs(first.w*first.scale-second.w*second.scale)>12||Math.abs(first.h*first.scale-second.h*second.scale)>12){
    a=b=k<.5?a:b;
   }
  }
@@ -135,7 +137,7 @@ function paintPose(g,sheet,ch,mat,o,[ia,ib,k]){
  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  if(mat===ch.mat2)g.filter='hue-rotate(155deg) saturate(.8)';
  if(o.flash)g.filter='brightness(1.45) saturate(.6)';
- const rigged=(!o.state||o.state==='walk'||o.state==='idle')&&drawFootwork(g,sheet.frames[0],ch,o);
+ const rigged=(!o.state||o.state==='walk'||o.state==='idle'||o.state==='attack')&&drawFootwork(g,sheet.frames[0],ch,o,ia);
  if(!rigged){
   const motion=bodyMotion(o);
   g.translate(motion.x*2,motion.y*2);g.rotate(motion.angle);

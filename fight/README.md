@@ -6,7 +6,9 @@ Jeu de combat autonome, sans dépendance ni compilation. Ouvrir depuis un serveu
 
 Chaque combattant dispose de 40 poses réparties entre une planche de 24 poses et une seconde de 16. Le jeu charge les portraits et trois panoramas au lancement, puis les planches et le décor de la rencontre. Les portraits de sélection et de duel sont extraits directement de huit planches en haute définition.
 
-Pour la marche en garde, le moteur articule la pose debout. Le pied d'appui se déplace en sens inverse du déplacement du corps. Le pied libre se soulève et revient à son prochain point de contact. Le calcul se fait après la résolution des collisions pour qu'un combattant arrêté par un mur cesse de marcher. Chiron utilise quatre appuis décalés. La course, les rotations, l'armement des coups et les réceptions utilisent des poses distinctes. Les mouvements restent des animations 2D et certaines techniques partagent des poses.
+Pour la marche en garde, le moteur articule la pose debout. Le pied d'appui se déplace en sens inverse du déplacement du corps. Le pied libre se soulève et revient à son prochain point de contact. Le calcul se fait après la résolution des collisions pour qu'un combattant arrêté par un mur cesse de marcher. Chiron utilise quatre appuis décalés. Les épaules et les avant-bras suivent des trajectoires décalées, avec des repères calibrés sur chaque garde. Les directs et les coups de pied debout suivent des trajectoires articulées, de la préparation au retour en garde. Un enchaînement reprend les angles du geste précédent. Chiron conserve ses frappes illustrées avec les sabots. Les rotations et les techniques aériennes utilisent des poses distinctes, sans superposition de silhouettes pendant les attaques.
+
+Le bouclier d’Ada se déploie comme un astrolabe. Ses trois étoiles indiquent les charges disponibles et son champ hexagonal réagit aux impacts. La commande reste **arrière + SP**. Les mouvements restent des animations 2D et certaines techniques partagent des poses.
 
 Les 27 panoramas ont été refaits avec des matières réalistes. Les animations sont placées dans les coordonnées de chaque décor. Au sanctuaire, l'eau tombe devant la falaise et soulève des embruns. Les cuves du laboratoire bouillonnent, des arcs électriques parcourent le réacteur et les projecteurs du stade balayent la pelouse. Les effets de feu ont des séquences différentes pour le lancer, les flammes au sol et l'impact. L'option « Effets réduits » désactive les animations d'ambiance et les éclairages additionnels.
 
@@ -93,6 +95,8 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 - `node --experimental-default-type=module tests/cinema.mjs` contrôle les appuis, les arrêts au mur, les objets, les trajectoires et les trois tempos.
 - `node --experimental-default-type=module tests/combat.mjs` contrôle les profils et les transitions de pose.
 - `node --experimental-default-type=module tests/mobile.mjs` vérifie les formats de téléphone et de tablette.
+- `node --experimental-default-type=module tests/movement.mjs` vérifie le cycle des bras, les transitions, le retour en garde et le bouclier.
+- [Le décomposé des mouvements](tests/movement.html) permet de choisir un personnage et de revoir la marche et les coups à vitesse normale, à mi-vitesse ou au quart de la vitesse.
 - `tests/natural.html` contrôle le détourage, les 1 280 poses, les règles de combat et la variation visible des 27 décors.
 - `tests/refonte.html` et `tests/expansion.html` contrôlent les techniques, les relais et les défis.
 - `tests/studio.html` permet d'examiner les appuis au ralenti, les portraits, les arènes, les défis et les flammes.

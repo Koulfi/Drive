@@ -1,3 +1,4 @@
+import { drawAegis } from './aegis.js';
 import { cinema, prop } from './art.js';
 
 const burns=['#fff5b4','#ff9c2c','#f44a13'];
@@ -44,7 +45,7 @@ function castLight(g,x,y,r,palette,opacity,stretch=1){
 const color=(c,a='ff')=>(c.length===4?'#'+c.slice(1).split('').map(x=>x+x).join(''):c)+a;
 function orb(g,x,y,r,colors){const grad=g.createRadialGradient(x-r*.2,y-r*.2,0,x,y,r);grad.addColorStop(0,colors[0]);grad.addColorStop(.3,colors[1]);grad.addColorStop(.72,color(colors[2],'99'));grad.addColorStop(1,color(colors[2],'00'));g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);}
 export function drawSpell(g,p,cam,floor){
- const x=p.x-cam,y=floor-p.y,s=p.m.size||1,t=p.t,d=Math.sign(p.vx)||p.o.facing,c=p.o.ch.fx,e=p.m.effect;
+ const x=p.x-cam,y=floor-p.y,s=p.m.size||1,t=p.t,d=Math.sign(p.vx)||p.dir||p.o.facing,c=p.o.ch.fx,e=p.m.effect;
  g.save();g.translate(x,y);g.scale(d,1);g.globalCompositeOperation='screen';g.lineCap='round';
  if(e==='fire'){
   const ground=p.m.ground,flicker=1+Math.sin(t*.47)*.035+Math.cos(t*.32)*.024;
@@ -96,7 +97,7 @@ export function drawSpell(g,p,cam,floor){
  }else if(e==='earth'){
   g.globalCompositeOperation='source-over';for(let i=0;i<6;i++){const h=(12+Math.sin(t*.3+i)*8+i%2*9)*s;g.fillStyle=i%2?'#d8ac69':'#795133';g.beginPath();g.moveTo(5-i*8,9);g.lineTo(12-i*8,-h);g.lineTo(20-i*8,9);g.fill();}g.globalCompositeOperation='screen';g.strokeStyle=c[1];g.lineWidth=1.5;g.beginPath();g.ellipse(-10,6,35*s,6*s,0,0,Math.PI*2);g.stroke();
  }else if(e==='shield'){
-  g.strokeStyle=c[1];g.lineWidth=2.2;g.beginPath();g.ellipse(0,0,11*s,28*s,0,-1.8,1.8);g.stroke();g.strokeStyle=c[0];g.lineWidth=.7;g.beginPath();g.ellipse(3,0,13*s,31*s,0,-1.8,1.8);g.stroke();
+  drawAegis(g,p,low());
  }else if(e==='pixel'){
   for(let i=0;i<13;i++){const xx=-i*3,yy=Math.sin(t*.17+i*2)*9;g.globalAlpha=1-i*.055;g.fillStyle=i%2?c[0]:c[1];g.fillRect(xx,yy,3+i%3,3+i%3);}orb(g,0,0,11*s,c);
  }else if(e==='petal'||e==='confetti'||e==='star'){

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Validation animation et gameplay</title><style>body{background:#121621;color:#dfede6;font:14px monospace;padding:24px}pre{white-space:pre-wrap}canvas{width:900px;max-width:100%;background:#242534}select,button{padding:10px;background:#23313b;color:white;border:1px solid #536775}</style><h1>Animation naturelle et combats</h1><pre id="results"></pre><p><select id="fighter"></select> <select id="stage"></select> <button id="demo">Combat automatique</button> <button id="poses">Poses</button> <button id="roster">Casting complet</button></p><canvas width="1440" height="672"></canvas><script type="module">
-import {CHARS} from '../src/chars.js';import {Match} from '../src/game.js';import {NORMALS,THROW} from '../src/data.js';import {loadArt,artReport,cleanFrame} from '../src/art.js';import {makeStages} from '../src/stages.js';import {ARENA_MOTION} from '../src/stage-motion.js';import {Sprite,POSES} from '../src/sprite.js';import {CPU} from '../src/ai.js';
+import {CHARS} from '../src/chars.js';import {Match} from '../src/game.js';import {NORMALS,THROW} from '../src/data.js';import {loadArt,artReport,drawFighter,cleanFrame} from '../src/art.js';import {makeStages} from '../src/stages.js';import {ARENA_MOTION} from '../src/stage-motion.js';import {Sprite,POSES} from '../src/sprite.js';import {CPU} from '../src/ai.js';
 const out=document.querySelector('pre');let checks=0;const ok=(b,msg)=>{if(!b)throw Error(msg);checks++;out.textContent+='✓ '+msg+'\n';};const audio={play(){}};
 function match(){const m=new Match({chars:[CHARS[0],CHARS[1]],stage:{draw(){}},audio,onEnd(){}});m.phase='fight';return m;}
 try{
@@ -16,6 +16,30 @@ try{
  await loadArt();const report=artReport();ok(report.fighters.length===32&&report.fighters.every(s=>s.frames===40&&s.valid),'32 nouvelles planches, 1 280 poses réalistes valides');
  ok(report.portraits===32&&report.props&&report.effects,'Portraits HD, accessoires et deux séries d’effets disponibles');
  ok(CHARS[27].id==='skye'&&CHARS[27].homeStage==='stadium','Skye et son stade sont sélectionnables');
+ const sample=document.createElement('canvas');sample.width=170;sample.height=140;
+ const probe=sample.getContext('2d',{willReadFrequently:true});probe.translate(70,128);
+ let exposures=0;
+ for(const ch of CHARS){
+  for(const move of [NORMALS.c,NORMALS.d,NORMALS.cc,NORMALS.cd,NORMALS.jc,...ch.specials.filter(m=>m.spin)]){
+   const end=move.s+(move.a||move.dur?.[0]||0)+move.r;
+   for(let frame=0;frame<end;frame+=.5){
+    probe.clearRect(-70,-128,170,140);
+    if(!drawFighter(probe,ch,ch.mat,{state:'attack',move,crouching:!!move.crouch,frame}))throw Error(ch.id+' double exposition au temps '+frame);
+    exposures++;
+   }
+  }
+  const silhouette=phase=>{
+   probe.clearRect(-70,-128,170,140);
+   drawFighter(probe,ch,ch.mat,{state:'walk',walkBlend:1,walkPhase:phase,time:0});
+   return probe.getImageData(0,0,170,128-Math.round(50*ch.scale)).data;
+  };
+  const x=silhouette(.18),y=silhouette(.68);
+  let difference=0;
+  for(let i=0;i<x.length;i+=4)if(Math.abs(x[i]-y[i])+Math.abs(x[i+3]-y[i+3])>30)difference++;
+  if(difference<60)throw Error('Garde immobile '+ch.id);
+ }
+ ok(exposures>5000,exposures+' images de coups de pied sans double exposition');
+ ok(true,'Variation visible des gardes sur les 32 combattants');
  const stages=makeStages(),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
  for(const stage of stages){g.setTransform(3,0,0,3,0,0);stage.draw(g,0,20,480);const before=g.getImageData(0,0,1440,672).data;stage.draw(g,0,90,480);const after=g.getImageData(0,0,1440,672).data;let changed=0;for(let i=0;i<before.length;i+=16)if(before[i]!==after[i]||before[i+1]!==after[i+1])changed++;ok(ARENA_MOTION[stage.id]?.length>=3&&changed>10,stage.id+' : au moins 3 animations et variation visible');}
  out.textContent+='\nTOUS LES '+checks+' CONTROLES SONT PASSES';

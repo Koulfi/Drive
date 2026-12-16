@@ -1,3 +1,4 @@
+import { normalKind, strikeAt } from './guard.js';
 import { drawFighter } from './art.js';
 import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
@@ -34,7 +35,7 @@ export class Fighter {
       x, y: 0, vx: 0, vy: 0, kvx: 0, facing, hp: this.ch.hp, redHp: this.ch.hp, state: 'idle', f: 0, move: null,
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
-      dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
+      dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
       hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
     });
   }
@@ -106,6 +107,8 @@ export class Fighter {
   }
 
   start(m, strong, game) {
+    this.link=this.state==='attack'&&normalKind(this.move)
+      ? strikeAt(this.move,Math.max(0,this.f-1),this.link) : null;
     this.startPose = this.shown;
     this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
     this.hitId = -1; this.confirm = false; this.confirmHit = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
@@ -131,7 +134,7 @@ export class Fighter {
 
   // ---------- Mise à jour ----------
   update(inp, opp, game) {
-    this.inp = inp; this.prevWalkPh=this.walkPh;this.prevWalkBlend=this.walkBlend;this.time++; this.f++;
+    this.inp = inp; this.prevWalkPh=this.walkPh;this.prevWalkBlend=this.walkBlend;this.prevWalkDirection=this.walkDirection;this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
     if (this.turn > 0) this.turn--;
@@ -447,9 +450,12 @@ export class Fighter {
   settleFootwork(){
     const dx=this.x-this.prevX;
     if(this.state==='walk'&&Math.abs(dx)>.01){
+      this.walkBack=dx*this.facing<0;
+      this.walkDirection+=((this.walkBack?-1:1)-this.walkDirection)*.32;
       this.walkPh+=dx*this.facing/strideFor(this.ch);
       this.walkBlend=Math.min(1,this.walkBlend+.16);
     }else if(this.state==='walk'||this.state==='idle')this.walkBlend=Math.max(0,this.walkBlend-.13);
+    else if(this.state==='attack')this.walkBlend=Math.max(0,this.walkBlend-1/Math.max(3,Math.min(7,this.move.s)));
     else this.walkBlend=0;
   }
 
@@ -459,7 +465,17 @@ export class Fighter {
     const st = this.state, m = this.move;
     const cl = (v) => Math.max(-8, Math.min(8, v));
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
-    const options = { alpha,vy:this.vy,walkBlend:this.prevWalkBlend+(this.walkBlend-this.prevWalkBlend)*alpha,backward:this.vx*this.facing<0,walkPhase:(this.prevWalkPh??this.walkPh)+(this.walkPh-(this.prevWalkPh??this.walkPh))*alpha,crouching:this.crouching,landProgress:1-this.landT/Math.max(1,m?.r||1), state: st, move: m, frame: Math.max(0,this.f-1), phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: Math.max(0,this.time-1), step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 };
+    const interp=(a,b)=>a+(b-a)*alpha;
+    const options = {
+      alpha, vy:this.vy, link:this.link, backward:this.walkBack,
+      walkBlend:interp(this.prevWalkBlend,this.walkBlend),
+      walkDirection:interp(this.prevWalkDirection,this.walkDirection),
+      walkPhase:interp(this.prevWalkPh,this.walkPh),
+      crouching:this.crouching, landProgress:1-this.landT/Math.max(1,m?.r||1),
+      state:st, move:m, frame:this.f-1, phase:this.phase, strong:this.strong,
+      flash:this.flash>0, expr, time:Math.max(0,this.time-1), step:tick,
+      mx:tick?cl((this.x-this.lastX)*this.facing):0, my:tick?-cl(this.y-this.lastY):0
+    };
     this.lastX = this.x; this.lastY = this.y;
     const shake = st === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
     const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake, sy=floorY-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;

@@ -27,7 +27,7 @@ export class Match {
     this.camX = (this.width - this.viewW) / 2;
     this.prevCamX=this.camX;
     this.phase = 'intro'; this.phaseT = 0; this.timer = this.roundTime * 60;
-    this.hitstop = 0; this.shakeT = 0; this.superT = 0; this.flashT = 0; this.banner = null; this.winner = null;
+    this.hitstop = 0; this.frozen=false; this.shakeT = 0; this.superT = 0; this.flashT = 0; this.banner = null; this.winner = null;
   }
 
   sfx(name) { this.audio.play(name); }
@@ -39,7 +39,7 @@ export class Match {
 
   spawn(o, m, strong) {
     const s = o.ch.scale * 1.15;
-    const p = { o, m, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : (m.arc ? 70 : 50) * s, vx: o.facing * m.speed[strong], vy: m.arc || (m.air ? -m.fall : 0), g: m.grav || 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
+    const p = { o, m, dir:o.facing, x: o.x + o.facing * 30 * s, y: m.ground ? 9 : m.air ? o.y + 38 * s : (m.arc ? 70 : 50) * s, vx: o.facing * m.speed[strong], vy: m.arc || (m.air ? -m.fall : 0), g: m.grav || 0, hits: m.hits || 1, life: m.life, t: 0, cool: 0 };
     o.proj = p; this.proj.push(p);
     this.sfx('fireball');
   }
@@ -100,7 +100,8 @@ export class Match {
     this.prevCamX=this.camX;for(const f of this.f){f.prevX=f.x;f.prevY=f.y;}
     if (this.shakeT > 0) this.shakeT--;
     if (this.flashT > 0) this.flashT--;
-    if (this.hitstop > 0) { this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);this.hitstop--; this.updateFx(); return; }
+    this.frozen=this.hitstop>0;
+    if (this.frozen) { this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);this.hitstop--; this.updateFx(); return; }
     const [a, b] = this.f;
     a.update(in1, b, this); b.update(in2, a, this);
 
@@ -161,9 +162,10 @@ export class Match {
       if (hu && p.cool <= 0 && def.invul <= 0 && overlap(box, hu) && !(def.state === 'airhit' && def.juggle >= 3 && p.hits > 1)) {
         const h = p.hits === 1 && p.m.last ? { ...p.m, ...p.m.last } : p.m;
         this.hit(p.o, def, h, clamp(p.x, hu[0], hu[2]), clamp(p.y, hu[1] + 4, hu[3] - 4), true, Math.sign(p.vx));
-        p.hits--; p.cool = 7;
+        p.hits--; p.cool = 7; p.contactT=p.t;
       }
       for (const q of this.proj) if (q.o !== p.o && q.hits > 0 && p.hits > 0 && Math.abs(q.x - p.x) < r + 8 * q.m.size && Math.abs(q.y - p.y) < 26) {
+        p.contactT=p.t;q.contactT=q.t;
         const n = Math.min(p.hits, q.hits); p.hits -= n; q.hits -= n;
         this.fx.push({ type: 'spark', x: (p.x + q.x) / 2, y: p.y, t: 0, max: 12, big: 1, col: p.o.ch.fx });
         this.sfx('block');
@@ -229,7 +231,7 @@ export class Match {
   // ---------- Rendu ----------
   draw(ctx, alpha=1) {
     const sx = this.shakeT > 0 ? ((this.t & 1) ? 1 : -1) * Math.ceil(this.shakeT / 3) : 0;
-    const blend=this.hitstop>0||this.superT>0?1:alpha;
+    const blend=this.frozen||this.hitstop>0||this.superT>0?1:alpha;
     const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
     this.stage.draw(ctx, cam, this.t+alpha, this.viewW);
     if (this.superT > 0) this.drawSuperBg(ctx, cam);
