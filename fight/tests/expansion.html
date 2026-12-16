@@ -7,7 +7,7 @@ let seed=12345;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/
 try {
  await loadArt();const report=artReport(),stages=makeStages();
  assert(CHARS.length===32&&NEW_FIGHTERS.length===24,'32 personnages dont 24 ajouts');
- assert(report.fighters.length===32&&report.fighters.every(s=>s.frames===24&&s.valid),'32 planches chargées, 768 poses non vides');
+ assert(report.fighters.length===32&&report.fighters.every(s=>s.frames===40&&s.valid),'32 planches chargées, 1 280 poses non vides');
  assert(report.stages.length===27&&new Set(NEW_FIGHTERS.map(f=>f.stage)).size===24,'27 décors chargés, 24 dédiés uniques');
  assert(NEW_FIGHTERS.every(f=>stages.some(s=>s.id===f.stage)),'Décor dédié pour chacun des 24 ajouts');
  for(let i=0;i<32;i++){

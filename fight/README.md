@@ -2,13 +2,15 @@
 
 Jeu de combat autonome, sans dépendance ni compilation. Ouvrir depuis un serveur HTTP, par exemple `python3 -m http.server 8765` depuis le dossier parent, puis visiter `http://127.0.0.1:8765/fight/`.
 
-## Direction artistique
+## Personnages et décors
 
-Trente-deux combattants illustrés dans un style réaliste inspiré des jeux de combat japonais, chacun avec une planche transparente de 24 poses. Le moteur sélectionne les poses selon l'état et la phase du mouvement : garde, marche, accroupissement, saut, anticipation, poing, pied, uppercut, spécial, réaction, chute et victoire. Les nombreux coups partagent ces poses ; les planches constituent une base jouable, et non une animation dessinée image par image pour chaque technique.
+Chaque combattant dispose de 40 poses réparties entre une planche de 24 poses et une seconde de 16. Le jeu charge les portraits et trois panoramas au lancement, puis les planches et le décor de la rencontre. Les portraits de sélection et de duel sont extraits directement de huit planches en haute définition.
 
-Les vingt-sept décors peints sont accompagnés d'effets animés : pétales et brume au sanctuaire, pluie et ronds dans l'eau sur le toit, scintillements et poussières lumineuses sur le port. Le rendu adapte sa résolution au viewport et à sa densité, avec lissage des illustrations et filtre CRT facultatif.
+Pour la marche en garde, le moteur articule la pose debout. Le pied d'appui se déplace en sens inverse du déplacement du corps. Le pied libre se soulève et revient à son prochain point de contact. Le calcul se fait après la résolution des collisions pour qu'un combattant arrêté par un mur cesse de marcher. Chiron utilise quatre appuis décalés. La course, les rotations, l'armement des coups et les réceptions utilisent des poses distinctes. Les mouvements restent des animations 2D et certaines techniques partagent des poses.
 
-Les fichiers de `assets/fighters/` et `assets/stages/` ont été créés avec l'outil intégré ImageGen. Les PNG sources sont conservés dans le projet, avec les copies WebP servies par le jeu. Les illustrations utilisent des personnages originaux décrits dans `src/chars.js`.
+Les 27 panoramas ont été refaits avec des matières réalistes. Les animations sont placées dans les coordonnées de chaque décor. Au sanctuaire, l'eau tombe devant la falaise et soulève des embruns. Les cuves du laboratoire bouillonnent, des arcs électriques parcourent le réacteur et les projecteurs du stade balayent la pelouse. Les effets de feu ont des séquences différentes pour le lancer, les flammes au sol et l'impact. L'option « Effets réduits » désactive les animations d'ambiance et les éclairages additionnels.
+
+Les images du jeu ont été créées avec ImageGen intégré. Les fichiers WebP, les prompts et les correspondances des nouveaux visuels sont dans `assets/cinema/` et `CINEMA-ASSETS.json`. Les autres poses de base viennent de `assets/fighters-v2/` et de `REALISM-ASSETS.json`. Les anciens visuels et leurs descriptions sont conservés dans le dépôt pour l'historique.
 
 ## Musique
 
@@ -31,7 +33,7 @@ Visiter `fight/tests/` sur le serveur local : 4 000 pas de simulation pour chacu
 
 ## Publication
 
-Remplacer le dossier `fight` du dépôt `Koulfi/Drive` par ce dossier complet, y compris `assets`, puis publier sur la branche utilisée par GitHub Pages. Le workflow GitHub Pages construit le jeu de course à la racine et copie ce dossier complet dans `dist/fight`, en conservant les modules ES natifs et les chemins dynamiques des images.
+Remplacer le dossier `fight` du dépôt `Koulfi/Drive` par ce dossier complet, y compris `assets`, puis publier sur la branche utilisée par GitHub Pages. Le workflow construit le jeu de course à la racine et publie le jeu de combat dans `dist/fight`. Le dossier des modules est versionné à partir de leur contenu. Les panoramas et les planches sont servis en WebP.
 
 ## Extension World Tour
 
@@ -54,11 +56,13 @@ Le jeu comprend désormais **32 combattants, 27 arènes et 3 mini-jeux**. Les do
 
 Le **2v2 en relais** existe contre l'ordinateur et en duel local. Chaque camp choisit deux membres différents. T (J1), Y (J2), R3 sur manette ou le bouton tactile demandent un relais. Le combattant doit être libre et au sol. Le délai entre relais est de cinq secondes ; la vie et l'énergie de chacun sont conservées. Un équipier prend automatiquement la relève après un K.-O. La victoire exige d'éliminer les deux membres adverses. Il y a un combattant actif par équipe à la fois, pas quatre combattants simultanés.
 
-Les mini-jeux sont **Cibles express** (détruire les cibles au corps à corps ou par projectile), **Pluie cosmique** (éviter les orbes bas et hauts avec trois vies) et **Battle rythmique** (60 notes sur les quatre boutons de frappe, au tempo du thème musical). Les meilleurs scores sont sauvegardés localement dans le navigateur. Les tests utilisent une sauvegarde désactivée.
+## Les trois défis
 
-Les effets incluent halos d'impact, ondes de choc, traînées lumineuses, aura de jauge pleine, effets de relais et éclairages d'ambiance. L'option « Effets réduits » désactive les effets de combat supplémentaires ; elle est activée initialement si le système demande une réduction des animations.
+- **Casse express** dure 45 secondes. Brisez les piles de caisses, les cibles mobiles, les blocs de glace et les fûts. Ces derniers demandent deux coups distincts. Chaque série de quatre réussites augmente le multiplicateur jusqu'à ×4.
+- **Zone d’esquive** dure 30 secondes. Surveillez la direction annoncée, sautez au-dessus des pneus, baissez-vous sous les balles hautes et frappez les ballons pour marquer davantage. Vous disposez de trois vies.
+- **Studio rythme** propose 60 notes au tempo de l'arène. Jouez la grosse caisse, la caisse claire, les congas ou la cymbale avec U, I, J et K ou en touchant directement les instruments à l'arrivée des notes sur la ligne. Une frappe parfaite rapporte dix points.
 
-Les 24 nouveaux assets ImageGen (douze planches et douze décors) et leurs prompts complets figurent dans `EXPANSION-ASSETS.json`.
+Chaque épreuve conserve son record sur l'appareil. Les tests utilisent une sauvegarde désactivée.
 
 ## Mobile et plein écran
 
@@ -69,29 +73,14 @@ Les 24 nouveaux assets ImageGen (douze planches et douze décors) et leurs promp
 - La barre supérieure donne accès aux modes, au plein écran, à la pause et à l'action contextuelle : replacer, relais ou rejouer. « Modes » sort de la vue immersive.
 - Une rotation remet les commandes à zéro et met un combat actif en pause. Les captures tactiles sont relâchées lors d'une annulation ou perte de focus.
 - La case « Tactile » permet de forcer les commandes sur un appareil hybride ou de les tester avec une souris. Le mode rythmique dispose d'une disposition dédiée en portrait.
-- Le rendu procédural historique alloue ses buffers uniquement en cas de repli, pour réduire l'utilisation mémoire avec les illustrations.
 
-Vérifications supplémentaires : `tests/expansion.html` pour le casting, les relais et les mini-jeux ; `node --experimental-default-type=module tests/mobile.mjs` pour onze formats téléphone/tablette et le plein écran de bureau. Vérifications visuelles réalisées avec viewport simulé 390 × 844 et 844 × 390 ; validation sur téléphone physique restant à effectuer.
+## Combattants et techniques
 
-Les assets servis utilisent des copies WebP optimisées. Les PNG originaux sont conservés sans modification et servent de repli aux navigateurs ne décodant pas WebP.
-
-## Refonte des combats
-
-Douze combattants et douze panoramas supplémentaires : Nyx (punk), Scarlet (actrice), Diya (combattante de Jaipur), Amina (cheffe fictive inspirée du Sahel), Pixel (geek), Ada (nerd), Verse (chanteur hip-hop), Ruby (artiste burlesque adulte), Morgan (gothique), Nora (infirmière), Chiron (centaure) et Bront (cyclope). Leurs prompts figurent dans `REFONTE-ASSETS.json`.
+La seconde série regroupe Nyx, Scarlet, Diya, Amina, Pixel, Ada, Verse, Skye, Morgan, Nora, Chiron et Bront. Skye, la cheerleader, combat au Stade des étoiles.
 
 Chaque personnage dispose de six spéciaux directionnels et de deux furies, avec un ensemble de techniques distinct. Les effets comprennent flammes, pieds rotatifs, lames, foudre, projectiles guidés, boomerangs, mines, ondes sonores, boucliers et soins selon le personnage. Le terrain mesure 1 200 unités et la caméra défile dans les décors.
 
-Les 24 poses comportent des dessins intermédiaires de marche et de frappe. Le rendu utilise des transitions courtes et l’interpolation de position entre les pas de simulation. Les pauses d'impact ont été raccourcies. L'ombre reste au sol et s'estompe pendant le saut ; l'aura de pleine jauge ne dessine plus de cercle sous le personnage.
-
-Le manifeste permet une installation en plein écran paysage sur les navigateurs compatibles. Le bouton de plein écran tente également le verrouillage paysage. Les restrictions natives de chaque navigateur continuent de s'appliquer.
-
-`tests/refonte.html` valide les 256 techniques, les effets, les soins, les limites de caméra et le chargement des illustrations. `node --experimental-default-type=module tests/combat.mjs` vérifie les profils et les transitions de pose. Les planches sont chargées par lots de quatre et réduites en mémoire pour limiter le coût sur mobile.
-
-## Animation naturelle et gameplay — nouvelle version
-
-Les 32 planches sont refaites dans un style réaliste, avec matières et visages plus naturels. Les 768 poses se trouvent dans `assets/fighters-v2/` ; les prompts ImageGen sont dans `REALISM-ASSETS.json`. Les anciennes images restent archivées, mais ne sont plus chargées. Le moteur retire les fragments déconnectés et le voile alpha avant le rendu, conserve l’échelle des corps et n’utilise plus de maillage anatomique approximatif, de silhouettes rémanentes, de cercle d’aura ou de traînées en pixels.
-
-La marche démarre et s’arrête progressivement. Les coups disposent de poses intermédiaires de préparation, extension et retour, avec des effets limités à leur fenêtre active. Les positions des projectiles sont interpolées. Les décors ont chacun au moins trois animations attachées au panorama (trains, trafic, eau, rideaux, drapeaux, ventilateurs, écrans, foule, braises selon le lieu). L’option « Effets réduits » les fige.
+Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le saut. Le manifeste permet une installation en plein écran paysage sur les navigateurs compatibles.
 
 - **Esquive** : touche physique Q pour J1, pavé numérique + pour J2, P léger + K léger, Select sur manette ou bouton tactile. Coût : 20 POW. Invulnérabilité limitée au milieu du déplacement, récupération vulnérable, délai d’une seconde. Les projections restent efficaces.
 - **Garde parfaite** : reculer moins de cinq images avant l’impact. Évite les dégâts résiduels, réduit la durée de garde et rend 6 POW.
@@ -99,4 +88,11 @@ La marche démarre et s’arrête progressivement. Les coups disposent de poses 
 - **Enchaînements** : léger vers lourd sur contact, puis spécial ; certaines techniques confirmées peuvent être annulées en furie. Un coup dans le vide n’ouvre pas d’enchaînement. Les spéciaux lancés dans le vide ne donnent plus d’énergie gratuite.
 - **Réactivité** : les appuis brefs pendant les pauses d’impact restent en mémoire. L’entraînement affiche les dégâts du dernier enchaînement. L’ordinateur peut esquiver, punir une récupération et utiliser les soins lorsqu’ils sont utiles.
 
-Contrôle dédié : `tests/natural.html` vérifie les nouvelles règles, le détourage, les 768 poses et la variation visible des 27 décors. Les tests de relais, mini-jeux, spéciaux et formats mobiles restent applicables. Les animations restent basées sur des planches 2D ; ce n’est pas de la capture de mouvement.
+## Vérifications complémentaires
+
+- `node --experimental-default-type=module tests/cinema.mjs` contrôle les appuis, les arrêts au mur, les objets, les trajectoires et les trois tempos.
+- `node --experimental-default-type=module tests/combat.mjs` contrôle les profils et les transitions de pose.
+- `node --experimental-default-type=module tests/mobile.mjs` vérifie les formats de téléphone et de tablette.
+- `tests/natural.html` contrôle le détourage, les 1 280 poses, les règles de combat et la variation visible des 27 décors.
+- `tests/refonte.html` et `tests/expansion.html` contrôlent les techniques, les relais et les défis.
+- `tests/studio.html` permet d'examiner les appuis au ralenti, les portraits, les arènes, les défis et les flammes.

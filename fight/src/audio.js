@@ -37,6 +37,13 @@ export class Sound {
       case 'hitL': N('bandpass', 1400, 0.07, 0.5); T('sine', 200, 70, 0.08, 0.5); break;
       case 'hitH': N('lowpass', 2600, 0.16, 0.7); T('sine', 150, 40, 0.2, 0.8); T('square', 90, 40, 0.1, 0.2); break;
       case 'block': T('square', 880, 520, 0.05, 0.16); N('highpass', 3000, 0.05, 0.25); break;
+      case 'wood': N('bandpass', 990, .18, .64,0,260); T('triangle',168,62,.11,.44); N('highpass',2200,.08,.23,.057);break;
+      case 'ice': N('highpass',3500,.21,.45);[2110,3570,2880].forEach((f,i)=>T('sine',f,f*.8,.18,.11,i*.027));break;
+      case 'metal': N('highpass',1300,.23,.5);[136,419,654].forEach(f=>T('sine',f,f*.97,.4,.21));break;
+      case 'kickDrum': T('sine',165,40,.28,.84);N('lowpass',700,.055,.32);break;
+      case 'snareDrum': N('bandpass',1920,.2,.58);T('triangle',210,147,.14,.4);break;
+      case 'conga': T('sine',407,221,.21,.62);T('triangle',248,180,.17,.22);break;
+      case 'cymbal': N('highpass',5400,.62,.34);N('bandpass',7900,.25,.23);break;
       case 'whoosh': N('bandpass', 500, 0.1, 0.16, 0, 1900); break;
       case 'special': T('sawtooth', 220, 760, 0.18, 0.18); N('bandpass', 900, 0.15, 0.15, 0, 2600); break;
       case 'fireball': T('sawtooth', 980, 180, 0.32, 0.2); N('bandpass', 2200, 0.3, 0.2, 0, 500); break;

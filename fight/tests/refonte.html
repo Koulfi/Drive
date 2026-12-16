@@ -3,7 +3,7 @@ import {CHARS} from '../src/chars.js';import {Match,STAGE_W} from '../src/game.j
 const out=document.querySelector('#out'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');out.textContent='';let checks=0;
 const ok=(b,msg)=>{if(!b)throw Error(msg);checks++;out.textContent+='✓ '+msg+'\n';};const audio={play(){}};
 try{
- await loadArt();const report=artReport(),stages=makeStages();ok(report.fighters.length===32&&report.fighters.every(x=>x.valid),'32 planches et 768 poses chargées');ok(report.stages.length===27,'27 arènes disponibles');ok(STAGE_W===1200,'Terrain de combat élargi à 1200 unités');
+ await loadArt();const report=artReport(),stages=makeStages();ok(report.fighters.length===32&&report.fighters.every(x=>x.valid&&x.frames===40),'32 planches et 1 280 poses chargées');ok(report.stages.length===27,'27 arènes disponibles');ok(STAGE_W===1200,'Terrain de combat élargi à 1200 unités');
  const signatures=new Set(CHARS.map(c=>c.specials.map(s=>s.signature).join(',')));ok(signatures.size===32,'32 ensembles de techniques différents');
  let moves=0;
  for(const ch of CHARS)for(const m of [...ch.specials,ch.super,ch.super2]){

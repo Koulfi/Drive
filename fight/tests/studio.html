@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><title>Furie • Contrôle des animations</title>
+<style>body{background:#121620;color:#ddd;font:14px system-ui;margin:0}canvas{width:100%;display:block}button,select{margin:4px;padding:8px}#bar{position:sticky;top:0;background:#111;z-index:3}</style>
+<div id="bar"><button id="roster">Gardes</button><button id="walk">Marche</button><button id="slow">Ralenti</button><button id="steps">Appuis</button><button id="arenas">Panoramas</button><button id="vs">Duel</button><button id="mini">Défis</button><button id="fire">Feu</button><select id="who"></select><span id="status"></span></div>
+<canvas width="1680" height="960"></canvas>
+<script type="module">
+import {CHARS} from '../src/chars.js';
+import {loadArt,artReport,matchArt,stageArt} from '../src/art.js';
+import {Sprite,POSES} from '../src/sprite.js';
+import {makeStages} from '../src/stages.js';
+import {versus} from '../src/versus.js';
+import {Match} from '../src/game.js';
+import {MiniGame} from '../src/minigames.js';
+import {drawSpell} from '../src/spells.js';
+const $=q=>document.getElementById(q),canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),stages=makeStages(),audio={play(){}};
+let sprites=CHARS.map(()=>new Sprite()),mode='roster',slow=false,t=0,loaded=false;
+const drawCast=()=>{
+ const moving=mode==='walk',width=1680,height=960;
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#353b46';g.fillRect(0,0,width,height);
+ for(let i=0;i<32;i++){
+  const sp=sprites[i],ch=CHARS[i],x=105+i%8*210,y=209+Math.floor(i/8)*240;
+  const phase=t/36;
+  const img=sp.render(ch,ch.mat,POSES.stance,{state:moving?'walk':'atlas',poseIndex:0,time:t,walkPhase:phase,walkBlend:moving?1:0});
+  g.save();g.translate(x,y);g.scale(1.9,1.9);g.drawImage(img,-sp.ox,-sp.oy,sp.w,sp.h);g.restore();
+  g.fillStyle='#778091';g.fillRect(x-95,y,190,1);g.font='16px system-ui';g.fillStyle='#fff';g.fillText(ch.name,x-35,y+21);
+ }
+};
+function steps(){
+ canvas.width=1600;canvas.height=890;
+ const ch=CHARS[+$('who').value],m=new Match({chars:[ch,CHARS[0]],viewWidth:400,stage:stages[0],audio,onEnd(){}});
+ const f=m.f[0];f.state='walk';f.walkBlend=f.prevWalkBlend=1;f.prevX=f.x;f.prevY=f.y;
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#283343';g.fillRect(0,0,1600,890);
+ for(let i=0;i<15;i++){
+  const x=i%5*320+160,y=Math.floor(i/5)*294+267;
+  const phase=i/14;f.prevWalkPh=f.walkPh=phase;
+  g.setTransform(2.4,0,0,2.4,x,y);f.draw(g,f.x,0,1);
+  g.fillStyle='#9daab9';g.fillRect(-56,0,112,.35);
+  g.font='6px system-ui';g.fillText(ch.name+'   '+i, -17,7);
+ }
+}
+const arenas=()=>{
+ canvas.width=1800;canvas.height=9*220;
+ for(const [i,s]of stages.entries()){
+  const x=i%3*600,y=Math.floor(i/3)*220,im=stageArt.get(s.id);
+  if(im)g.drawImage(im,x,y,598,198);
+  g.fillStyle='#fff';g.font='15px system-ui';g.fillText(s.id,x+5,y+213);
+ }
+};
+const mini=['targets','dodge','rhythm'].map(kind=>new MiniGame({kind,char:CHARS[0],stage:stages[0],audio,persist:false}));
+const duel=()=>{canvas.width=1500;canvas.height=750;g.setTransform(750/224,0,0,750/224,0,0);versus(g,448,40,CHARS,[+$('who').value,27],stages[0],'ARCADE   •   COMBAT 1 / 6');};
+const flame=()=>{canvas.width=1500;canvas.height=750;g.setTransform(750/224,0,0,750/224,0,0);const m=new Match({chars:[CHARS[+$('who').value],CHARS[27]],viewWidth:448,stage:stages[0],audio,onEnd(){}});m.f[0].x-=50;m.f[1].x+=50;m.phase='fight';m.t=t;m.draw(g);for(const [x,y,ground] of [[225,56,0],[262,9,1]])drawSpell(g,{x,y,t,vx:3,vy:0,m:{size:1.35,effect:'fire',ground},o:m.f[0]},0,198);};
+function display(){
+ if(mode==='steps')steps();else if(mode==='arenas')arenas();else if(mode==='vs')duel();else if(mode==='fire')flame();
+ else if(mode==='mini'){canvas.width=1920;canvas.height=448;mini.forEach((m,i)=>{g.setTransform(2,0,0,2,i*640,0);m.draw(g);});}
+ else drawCast();
+}
+for(const id of ['roster','walk','steps','arenas','vs','mini','fire'])$(id).onclick=()=>{mode=id;display();};
+$('slow').onclick=()=>{slow=!slow;};$('who').innerHTML=CHARS.map((c,i)=>'<option value="'+i+'">'+c.name+'</option>').join('');$('who').onchange=display;
+await loadArt();const report=artReport();$('status').textContent=report.fighters.length+' combattants • '+report.stages.length+' décors • '+report.fighters.reduce((sum,f)=>sum+f.frames,0)+' poses • '+report.portraits+' portraits '+report.fighters.filter(f=>!f.valid).map(f=>f.id).join(',');display();
+let last=performance.now();
+function frame(now){t+=Math.min(50,now-last)*.06*(slow?.18:1);last=now;if(mode==='walk'||mode==='fire')display();if(mode==='mini'){for(const m of mini)m.update({});display();}requestAnimationFrame(frame);}requestAnimationFrame(frame);
+</script>

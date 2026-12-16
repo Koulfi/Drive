@@ -1,3 +1,5 @@
+import { drawFighter } from './art.js';
+import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
 import { NORMALS, THROW } from './data.js';
 
@@ -32,7 +34,7 @@ export class Fighter {
       x, y: 0, vx: 0, vy: 0, kvx: 0, facing, hp: this.ch.hp, redHp: this.ch.hp, state: 'idle', f: 0, move: null,
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
-      dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
+      dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
       hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0,
     });
   }
@@ -129,7 +131,7 @@ export class Fighter {
 
   // ---------- Mise à jour ----------
   update(inp, opp, game) {
-    this.inp = inp; this.prevWalkPh=this.walkPh;this.time++; this.f++;
+    this.inp = inp; this.prevWalkPh=this.walkPh;this.prevWalkBlend=this.walkBlend;this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
     if (this.turn > 0) this.turn--;
@@ -204,7 +206,7 @@ export class Fighter {
 
     // Physique
     this.x += this.vx + this.kvx;
-    if (this.state === 'walk' || this.state === 'dash' || this.state === 'roll') this.walkPh += (this.vx * this.facing) / (this.state === 'dash' ? 44 : 27) / ch.scale;
+    if(['dash','backdash','roll'].includes(this.state))this.walkPh+=this.vx*this.facing/(this.ch.scale*50);
     this.kvx *= 0.84;
     if (Math.abs(this.kvx) < 0.05) this.kvx = 0;
     if (this.airborne) {
@@ -442,13 +444,22 @@ export class Fighter {
     return f < m.s + m.a ? strike((f - m.s) / m.a) : L(hit, rest, io((f - m.s - m.a) / m.r));
   }
 
+  settleFootwork(){
+    const dx=this.x-this.prevX;
+    if(this.state==='walk'&&Math.abs(dx)>.01){
+      this.walkPh+=dx*this.facing/strideFor(this.ch);
+      this.walkBlend=Math.min(1,this.walkBlend+.16);
+    }else if(this.state==='walk'||this.state==='idle')this.walkBlend=Math.max(0,this.walkBlend-.13);
+    else this.walkBlend=0;
+  }
+
   draw(ctx, camX, floorY, alpha=1) {
     const tick = this.drawnAt !== this.time;
     this.drawnAt = this.time;
     const st = this.state, m = this.move;
     const cl = (v) => Math.max(-8, Math.min(8, v));
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
-    const img = this.sprite.render(this.ch, this.mat, this.shown, { alpha,vy:this.vy,walkPhase:(this.prevWalkPh??this.walkPh)+(this.walkPh-(this.prevWalkPh??this.walkPh))*alpha,crouching:this.crouching,landProgress:1-this.landT/Math.max(1,m?.r||1), state: st, move: m, frame: Math.max(0,this.f-1), phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: Math.max(0,this.time-1), step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 });
+    const options = { alpha,vy:this.vy,walkBlend:this.prevWalkBlend+(this.walkBlend-this.prevWalkBlend)*alpha,backward:this.vx*this.facing<0,walkPhase:(this.prevWalkPh??this.walkPh)+(this.walkPh-(this.prevWalkPh??this.walkPh))*alpha,crouching:this.crouching,landProgress:1-this.landT/Math.max(1,m?.r||1), state: st, move: m, frame: Math.max(0,this.f-1), phase: this.phase, strong: this.strong, flash: this.flash > 0, expr, time: Math.max(0,this.time-1), step: tick, mx: tick ? cl((this.x - this.lastX) * this.facing) : 0, my: tick ? cl(this.y - this.lastY) * -1 : 0 };
     this.lastX = this.x; this.lastY = this.y;
     const shake = st === 'hit' && this.stun > 4 ? ((this.time & 2) ? 1 : -1) : 0;
     const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake, sy=floorY-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;
@@ -461,7 +472,12 @@ export class Fighter {
     const shadow=ctx.createRadialGradient(0,0,0,0,0,w);shadow.addColorStop(0,'#000');shadow.addColorStop(1,'#0000');ctx.fillStyle=shadow;ctx.beginPath();ctx.arc(0,0,w,0,Math.PI*2);ctx.fill();ctx.restore();
     // Écrasement à la réception, étirement en l'air
     const sy2 = 1 + this.sq*.35;
-    ctx.save(); ctx.translate(sx, sy); ctx.scale(scaleX / sy2, sy2); ctx.drawImage(img, -S.ox, -S.oy, S.w, S.h); ctx.restore();
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(scaleX / sy2, sy2);
+    if(!drawFighter(ctx,this.ch,this.mat,options)){
+      const img=S.render(this.ch,this.mat,this.shown,options);
+      ctx.drawImage(img,-S.ox,-S.oy,S.w,S.h);
+    }
+    ctx.restore();
 
     // Combat arcs are drawn in spells.js once, aligned to the active move.
     // No bitmap ghosts or pixel-stamped trails remain over the realistic artwork.

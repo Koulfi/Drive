@@ -1,4 +1,4 @@
-import { drawSpell, drawTechnique } from './spells.js';
+import { drawSpell, drawTechnique, thermalImpact } from './spells.js';
 import { drawImpact, drawDust, drawGuard } from './vfx.js';
 import { Fighter } from './fighter.js';
 import { THROW } from './data.js';
@@ -116,6 +116,8 @@ export class Match {
     this.camX += (target - this.camX) * 0.2;
     for (const f of this.f) f.x = clamp(f.x, this.camX + 12, this.camX + this.viewW - 12);
 
+    for(const f of this.f)f.settleFootwork();
+
     // Projections
     for (const [att, def] of [[a, b], [b, a]]) {
       const m = att.move;
@@ -168,7 +170,7 @@ export class Match {
       }
       if (p.hits <= 0 || p.life <= 0 || p.x < this.camX - 50 || p.x > this.camX + this.viewW + 50) p.dead = true;
     }
-    for (const p of this.proj) if (p.dead) { if (p.o.proj === p) p.o.proj = null; this.fx.push({ type: 'spark', x: p.x, y: p.y, t: 0, max: 8, col: p.o.ch.fx }); }
+    for (const p of this.proj) if (p.dead) { if (p.o.proj === p) p.o.proj = null; if(p.m.effect!=='fire')this.fx.push({ type: 'spark', x: p.x, y: p.y, t: 0, max: 8, col: p.o.ch.fx }); }
     this.proj = this.proj.filter((p) => !p.dead);
     for (const c of this.calls) if (c) c.t--;
     this.updateFx();
@@ -216,7 +218,7 @@ export class Match {
       def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs+(counter?2:0); def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
-    this.fx.push({type:'impact',x,y,t:0,max:heavy?16:11,big:heavy,col:att.ch.fx});
+    this.fx.push({type:'impact',effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
     if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     this.hitstop = Math.min(h.hitstop||5,h.fury?10:heavy?6:3);
@@ -227,14 +229,15 @@ export class Match {
   // ---------- Rendu ----------
   draw(ctx, alpha=1) {
     const sx = this.shakeT > 0 ? ((this.t & 1) ? 1 : -1) * Math.ceil(this.shakeT / 3) : 0;
-    const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*alpha+sx;
+    const blend=this.hitstop>0||this.superT>0?1:alpha;
+    const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
     this.stage.draw(ctx, cam, this.t+alpha, this.viewW);
     if (this.superT > 0) this.drawSuperBg(ctx, cam);
     const order = this.f[0].state === 'attack' || this.f[1].state === 'hit' ? [1, 0] : [0, 1];
     const effects=!document.body.classList.contains('reduced-fx');
-    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, this.hitstop>0||this.superT>0?0:alpha);
-    if(effects)for(const f of this.f)drawTechnique(ctx,f,cam,FLOOR,this.t+alpha,alpha);
-    for (const p of this.proj) { const shown={...p,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*alpha,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*alpha,t:p.t+alpha};this.drawProj(ctx,shown,cam); }
+    for (const i of order) this.f[i].draw(ctx, cam, FLOOR, blend);
+    if(effects)for(const f of this.f)drawTechnique(ctx,f,cam,FLOOR,this.t+alpha,blend);
+    for (const p of this.proj) { const shown={...p,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*blend,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*blend,t:p.t+blend};this.drawProj(ctx,shown,cam); }
     for (const e of this.fx) this.drawFx(ctx, e, cam);
     if (this.flashT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(0, 0, this.viewW, VIEW_H); }
     this.drawHud(ctx);
@@ -256,11 +259,14 @@ export class Match {
     const reduced=document.body.classList.contains('reduced-fx');
     if(e.type==='dust'){if(!reduced)drawDust(ctx,e,cam,FLOOR);return;}
     if(e.type==='block'){drawGuard(ctx,e,cam,FLOOR);return;}
+    if(!reduced&&e.effect==='fire'&&thermalImpact(ctx,e,cam,FLOOR))return;
     if(!reduced)drawImpact(ctx,e,cam,FLOOR);
   }
 
   drawHud(ctx) {
-    const BW = 128;
+    const compact=document.body.classList.contains('touch')&&document.body.classList.contains('immersive')&&!document.body.classList.contains('phone-portrait');
+    const inset=compact?Math.min(96,this.viewW*.22):14;
+    const BW = compact?Math.min(128,this.viewW/2-76):128;
     this.f.forEach((f, i) => {
       const x0 = i ? this.viewW / 2 + 18 : this.viewW / 2 - 18 - BW;
       ctx.fillStyle = '#0a0a14'; ctx.fillRect(x0 - 2, 11, BW + 4, 12);
@@ -279,7 +285,7 @@ export class Match {
       }
       if(this.training&&f.comboDamage>0)text(ctx,'DMG '+Math.round(f.comboDamage),i?this.viewW-12:12,72,{color:'#d8e6e9',shadow:'#101424',align:i?'right':'left'});
       // Jauge de puissance
-      const MW = 84, mx = i ? this.viewW - 14 - MW : 14, full = f.meter >= 100;
+      const MW = Math.min(84,this.viewW/2-inset-41), mx = i ? this.viewW - inset - MW : inset, full = f.meter >= 100;
       ctx.fillStyle = '#0a0a14'; ctx.fillRect(mx - 2, 209, MW + 4, 9);
       ctx.fillStyle = '#f4f4f4'; ctx.fillRect(mx - 1, 210, MW + 2, 7);
       ctx.fillStyle = '#101830'; ctx.fillRect(mx, 211, MW, 5);
@@ -288,9 +294,9 @@ export class Match {
       ctx.fillRect(i ? mx + MW - mw : mx, 211, mw, 5);
       text(ctx, full ? 'MAX !' : 'POW', i ? mx - 5 : mx + MW + 5, 210, { color: full ? FIRE : '#9ad8ff', shadow: '#0a0a14', align: i ? 'right' : 'left' });
       const call = this.calls[i];
-      if (call && call.t > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? this.viewW - 14 : 14, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
+      if (call && call.t > 0 && (call.t > 8 || (call.t & 1))) text(ctx, call.name, i ? this.viewW - inset : inset, 198, { color: f.ch.fx[1], outline: '#0a0a14', align: i ? 'right' : 'left' });
       if (f.combo >= 2 && f.comboT > 0) {
-        text(ctx, `${f.combo} COUPS`, i ? this.viewW - 12 : 12, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });
+        text(ctx, `${f.combo} COUPS`, i ? this.viewW - inset : inset, 54, { scale: 2, color: FIRE, outline: '#1a0a2a', align: i ? 'right' : 'left' });
       }
     });
     // Chrono

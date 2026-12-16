@@ -1,7 +1,8 @@
 import { createMobileUI } from './mobile.js';
 import { TeamMatch } from './team.js';
 import { MiniGame, MINI_MODES } from './minigames.js';
-import { loadArt } from './art.js';
+import { loadArt, matchArt, headshot } from './art.js';
+import { versus } from './versus.js';
 import { Match, VIEW_W, VIEW_H } from './game.js';
 import { classic, simple } from './data.js';
 import { CHARS } from './chars.js';
@@ -18,7 +19,7 @@ ctx.imageSmoothingEnabled = true;
 canvas.width = 1280; canvas.height = 896;
 ctx.fillStyle = '#17121f'; ctx.fillRect(0,0,1280,896);
 ctx.fillStyle = '#f5bc63'; ctx.font = '26px system-ui'; ctx.textAlign = 'center'; ctx.fillText('PRÉPARATION DU TOURNOI…',640,448);
-await loadArt();
+await loadArt(true);
 const stages = makeStages();
 const arenaSelect = document.getElementById('arena');
 arenaSelect.innerHTML = '<option value="-1">Décor du personnage</option><option value="-2">Aléatoire</option>' + stages.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');
@@ -30,14 +31,7 @@ const DARK = '#1a0a2a';
 addEventListener('pointerdown', () => audio.init(), { once: true });
 addEventListener('keydown', () => audio.init(), { once: true });
 
-// Portraits : un rendu du sprite par personnage (et sa variante de couleur)
-const portraits = CHARS.map((ch) => [ch.mat, ch.mat2].map((mat) => {
-  const sp = new Sprite();
-  sp.render(ch, mat, ch.poses.stance || POSES.stance);
-  const thumb=document.createElement('canvas');thumb.width=224;thumb.height=208;thumb.getContext('2d').drawImage(sp.canvas,0,0,224,208);return {canvas:thumb,ox:sp.ox,oy:sp.oy,w:sp.w,h:sp.h};
-}));
-const animSprite = new Sprite(), liveSprites = Array(CHARS.length);
-
+const animSprite = new Sprite();
 // ---------- État global ----------
 const G = {
   scene: 'title', t: 0, mode: 'arcade', level: 1, cursor: 0, sel: [0, 1], ready: [false, false],
@@ -48,7 +42,16 @@ const mobile = createMobileUI({screen:document.getElementById('screen'),getScene
   onMenu:()=>{audio.music(false);G.result=null;go('mode');},
   onAction:()=>{if(G.scene==='mini')startMini();else if(G.mode==='training')input.taps.add('KeyR');else if(isTeam())input.taps.add('KeyT');}
 });
-const go = (scene) => { G.scene = scene; G.t = 0; G.cursor = 0; G.wait = 0; syncUI(); };
+function go(scene) {
+ G.scene=scene;G.t=0;G.cursor=0;G.wait=0;syncUI();
+ if(scene==='vs'){
+  G.arena=pickStage();G.loaded=false;G.skip=false;
+  const cast=isTeam()?G.picks.flat():G.sel;
+  const loading=matchArt(cast.map(i=>CHARS[i].id),G.arena.id);
+  G.loading=loading;
+  loading.then(()=>{if(G.loading===loading)G.loaded=true;});
+ }
+}
 const isLocal = () => G.mode === 'versus' || G.mode === 'teamlocal';
 const isTeam = () => G.mode === 'team' || G.mode === 'teamlocal';
 function confirmSelection(i) {
@@ -69,13 +72,18 @@ function pickStage() {
   const home=ch.homeStage||(['temple','temple','rooftop','rooftop','temple','docks','rooftop','docks'][G.sel[G.mode==='arcade'?1:0]]);
   return stages.find(s=>s.id===home)||stages[0];
 }
-function startMini() {
-  const stage=pickStage();audio.music(false);audio.music(true,stages.indexOf(stage));G.mini=new MiniGame({kind:G.mode,char:CHARS[G.sel[0]],stage,audio});G.paused=false;go('mini');
+async function startMini() {
+  const stage=pickStage(),char=CHARS[G.sel[0]],kind=G.mode;
+  audio.music(false);go('preparing');
+  const loading=matchArt(kind==='rhythm'?[]:[char.id],stage.id);G.loading=loading;
+  await loading;if(G.scene!=='preparing'||G.loading!==loading)return;
+  audio.music(true,stages.indexOf(stage));G.mini=new MiniGame({kind,char,stage,audio});G.paused=false;go('mini');
 }
 function launch(mode) {
   audio.init(); audio.music(false); G.demo = false; G.mode = mode; G.ready = [false, !isLocal()]; G.picks=[[],[]];
   if(mode==='team') { const pool=[...CHARS.keys()].sort(()=>Math.random()-.5); G.picks[1]=pool.slice(0,2); G.sel[1]=G.picks[1][0]; }
   G.result = null; G.paused = false; go('select'); mobile.launch();
+  if(!document.body.classList.contains('immersive'))canvas.scrollIntoView({block:'center',behavior:'smooth'});
 }
 function syncUI() {
   mobile.update();
@@ -108,7 +116,10 @@ canvas.addEventListener('pointerdown', e => {
   else if (G.scene === 'select') {
     const col = Math.floor((x-6)/39), row = Math.floor((y-20)/39);
     if (col >= 0 && col < 8 && row >= 0 && row < 4) { const i = G.ready[0] && isLocal() ? 1 : 0; if(!G.ready[i]) { G.sel[i] = row*8+col; confirmSelection(i); } }
-  } else if (G.scene === 'vs') startMatch();
+  } else if (G.scene === 'vs') G.skip=true;
+  else if(G.scene==='mini'&&!G.paused&&G.mode==='rhythm'&&!G.mini.done){
+    G.mini.tap(x,y);
+  }
 });
 function autoPause() { input.reset(); if ((G.scene === 'fight' || G.scene === 'mini') && G.result === null) { G.paused = true; audio.music(false); G.cursor = 0; } }
 addEventListener('blur', autoPause);
@@ -117,7 +128,7 @@ syncUI();
 
 function startMatch() {
   const [a, b] = G.sel;
-  const stage = pickStage();
+  const stage = G.scene==='vs'?G.arena:pickStage();
   G.cpu = isLocal() || G.mode === 'training' ? null : new CPU(G.mode === 'arcade' ? Math.min(2, G.level + (G.arcade >= 4 ? 1 : 0)) : G.level);
   const options={chars:[CHARS[a],CHARS[b]],stage,audio,onEnd:w=>{G.result=w;G.endT=0;}};
   G.match = isTeam() ? new TeamMatch({...options,teams:G.picks.map(p=>p.map(i=>CHARS[i]))}) : new Match(options);
@@ -197,7 +208,7 @@ function update() {
       if(G.mini.done&&m1.ok&&G.t>20){startMini();break;}
       if(!G.paused)G.mini.update(input.player(0,true));
       break;
-    case 'vs': if (G.t > 110 || (m1.ok && G.t > 20)) startMatch(); break;
+    case 'vs': if (m1.ok && G.t > 20) G.skip=true; if(G.loaded&&(G.skip||G.t>140))startMatch();break;
     case 'fight': {
       const M = G.match;
       if (input.tapped('Escape') || input.tapped('Enter')) { if (G.result === null) { G.paused = !G.paused; audio.music(!G.paused, stages.indexOf(M.stage)); G.cursor = 0; G.list = false; audio.play('move'); } }
@@ -256,18 +267,12 @@ function menuList(items, y, cursor) {
     line(it, y + i * 16, on ? '#fff' : '#a8a8c0');
   });
 }
-function portrait(ci, alt, x, y, scale, flip, live) {
-  const ch = CHARS[ci];
-  let img = portraits[ci][alt ? 1 : 0].canvas, sp = portraits[ci][0];
-  if (live) {
-    const b = Math.sin(G.t * 0.085), b2 = Math.sin(G.t * 0.085 - 0.9), P = ch.poses.stance || POSES.stance;
-    const p = { ...P, t: P.t + 1.8 * b, af: [P.af[0] + 3 * b2, P.af[1] - 5 * b2], ab: [P.ab[0] + 2.5 * b2, P.ab[1] - 4 * b2], lf: [P.lf[0] + 3 * b, P.lf[1] - 3.5 * b], lb: [P.lb[0] - 2 * b, P.lb[1] - 3.5 * b] };
-    img = (live.render ? live : animSprite).render(ch, alt ? ch.mat2 : ch.mat, p, { time: G.t });
-  }
-  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -scale : scale, scale);
-  ctx.drawImage(img, -sp.ox, -sp.oy, sp.w, sp.h); ctx.restore();
+function portrait(ci,alt,x,y,scale,flip) {
+  const ch=CHARS[ci],sp=animSprite;
+  const img=sp.render(ch,alt?ch.mat2:ch.mat,ch.poses.stance||POSES.stance,{time:G.t});
+  ctx.save();ctx.translate(x,y);ctx.scale(flip?-scale:scale,scale);
+  ctx.drawImage(img,-sp.ox,-sp.oy,sp.w,sp.h);ctx.restore();
 }
-
 function moveList() {
   const cols = G.mode === 'versus' ? [0, 1] : [0];
   cols.forEach((pi) => {
@@ -287,7 +292,7 @@ function draw(alpha=1) {
   const logicalWidth=canvas.width/canvas.height*VIEW_H,scale=canvas.height/VIEW_H;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(scale,0,0,scale,0,0);
-  if(G.scene!=='fight')ctx.translate((logicalWidth-VIEW_W)/2,0);
+  if(G.scene!=='fight'&&G.scene!=='vs')ctx.translate((logicalWidth-VIEW_W)/2,0);
   ctx.imageSmoothingEnabled = true;
   switch (G.scene) {
     case 'title':
@@ -320,12 +325,13 @@ function draw(alpha=1) {
       line('RECUL AU DERNIER INSTANT : GARDE PARFAITE',190,'#b4e6ed');
       line('ECHAP : PAUSE   F2 : SON   V : FILTRE ECRAN', 204, '#a8a8c0');
       break;
+    case 'preparing':backdrop(0,.68);line('PREPARATION DU DEFI...',103,'#ffe2a2');break;
     case 'mini-menu':
       backdrop(1,.75);title('LES DEFIS',30,3);
       menuList(Object.values(MINI_MODES).map(m=>m.name),90,G.cursor);
       line('3 EPREUVES / RECORDS SAUVEGARDES',170,'#bde6d9');line('ECHAP : RETOUR',206,'#aaa');break;
     case 'mini':
-      G.mini.draw(ctx);
+      G.mini.draw(ctx,logicalWidth,alpha);
       if(G.paused){ctx.fillStyle='rgba(8,6,24,.8)';ctx.fillRect(0,0,320,224);title('PAUSE',85);line('ECHAP : REPRENDRE',125);}
       break;
     case 'select': {
@@ -336,7 +342,7 @@ function draw(alpha=1) {
         ctx.fillStyle='#171d30';ctx.fillRect(x,y,bw,bh);
         ctx.save();ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip();
         const grad=ctx.createLinearGradient(x,y,x+bw,y+bh);grad.addColorStop(0,ch.fx[2]);grad.addColorStop(1,'#101522');ctx.fillStyle=grad;ctx.fillRect(x,y,bw,bh);
-        portrait(i,false,x+17,y+48*ch.scale,.48,false,G.sel.includes(i)?(liveSprites[i]??=new Sprite()):null);ctx.restore();
+        if(!headshot(ctx,i,x,y,bw,bh))portrait(i,false,x+17,y+48*ch.scale,.48,false);ctx.fillStyle='#050910a6';ctx.fillRect(x,y+bh-8,bw,8);ctx.restore();
         text(ctx,ch.name,x+bw/2,y+bh-7,{align:'center',color:'#fff',outline:'#080b16'});
         [0,1].forEach(side=>{
           if(side===1&&!isLocal())return;
@@ -352,15 +358,9 @@ function draw(alpha=1) {
       break;
     }
     case 'vs': {
-      backdrop(G.mode === 'arcade' ? G.arcade % 3 : 0, 0.75);
-      const k = Math.min(1, G.t / 14), same = G.sel[0] === G.sel[1];
-      portrait(G.sel[0], false, -70 + 140 * k, 184, 1.5, false);
-      portrait(G.sel[1], same, VIEW_W + 70 - 140 * k, 184, 1.5, true);
-      text(ctx, CHARS[G.sel[0]].name, 16, 184, { scale: 2, color: '#fff', outline: DARK });
-      text(ctx, CHARS[G.sel[1]].name, VIEW_W - 16, 184, { scale: 2, color: '#fff', outline: DARK, align: 'right' });
-      if (G.t > 14) title('VS', 80, G.t < 20 ? 7 : 6);
-      if(isTeam()) line(G.picks.map(p=>p.map(i=>CHARS[i].name).join(' + ')).join(' VS '),14,'#ffe0a3');
-      if (G.mode === 'arcade') line(`COMBAT ${G.arcade + 1} / ${G.order.length}`, 12, '#ffd23a');
+      const caption=isTeam()?G.picks.map(p=>p.map(i=>CHARS[i].name).join(' + ')).join('   /   '):
+       G.mode==='arcade'?'ARCADE    •    COMBAT '+(G.arcade+1)+' / '+G.order.length:G.mode==='training'?'ENTRAÎNEMENT':'DUEL LOCAL';
+      versus(ctx,logicalWidth,G.t+alpha,CHARS,G.sel,G.arena,!G.loaded&&G.t>140?'CHARGEMENT…':caption);
       break;
     }
     case 'fight':
@@ -408,5 +408,5 @@ requestAnimationFrame(frame);
 window.__poses = POSES;
 window.__fight = {
   G, CHARS, update, draw, input, Sprite, launch, startMatch, startMini, stages,
-  demo(a = 0, b = 1, level = 2) { G.mode = 'demo'; G.demo = true; G.level = level; G.sel = [a, b]; G.cpu0 = new CPU(level); startMatch(); },
+  demo(a = 0, b = 1, level = 2) { G.mode = 'demo'; G.demo = true; G.level = level; G.sel = [a, b]; G.cpu0 = new CPU(level); go('vs');G.skip=true; },
 };

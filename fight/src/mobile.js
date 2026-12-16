@@ -1,5 +1,5 @@
 const RATIO=320/224;
-const PLAY_SCENES=new Set(['select','vs','fight','mini','rematch','continue','ending']);
+const PLAY_SCENES=new Set(['select','vs','fight','preparing','mini','rematch','continue','ending']);
 /** Pure viewport calculation, also used by the phone-size regression checks. */
 export function gameLayout({width,height,touch=false,immersive=false,safe={},scene='fight'}) {
  const left=safe.left||0,right=safe.right||0,top=safe.top||0,bottom=safe.bottom||0;

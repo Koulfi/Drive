@@ -162,10 +162,10 @@ class IllustratedStage {
     const image=stageArt.get(this.id);if(!image){this.fallback.draw(ctx,cam,t);return;}
     ctx.save();ctx.beginPath();ctx.rect(0,0,width,VIEW_H);ctx.clip();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     // Overscan permits a subtle camera drift without exposing image edges.
-    const margin=100,w=width+margin,progress=Math.max(0,Math.min(1,cam/Math.max(1,STAGE_W-width))),x=-progress*margin;
+    const w=width+52,progress=Math.max(0,Math.min(1,cam/Math.max(1,STAGE_W-width)));
     // Cover a panoramic viewport without changing the illustration's proportions.
     const scale=Math.max(w/image.width,VIEW_H/image.height),dw=image.width*scale,dh=image.height*scale;
-    const py=FLOOR-dh*.88;
+    const x=-(dw-width)*progress,py=FLOOR-dh*.88;
     ctx.fillStyle='#111626';ctx.fillRect(0,0,width,VIEW_H);ctx.drawImage(image,x,py,dw,dh);
     const shade=ctx.createLinearGradient(0,0,0,VIEW_H);shade.addColorStop(0,'rgba(4,5,16,.22)');shade.addColorStop(.4,'rgba(4,5,16,0)');shade.addColorStop(1,'rgba(4,5,16,.13)');ctx.fillStyle=shade;ctx.fillRect(0,0,width,VIEW_H);
     animateArena(ctx,this.id,t,{x,y:py,w:dw,h:dh,width,image});
