@@ -1,5 +1,7 @@
 import { prepareVoices } from './voices.js';
 import { createMenu } from './menu.js';
+import { createDojo } from './dojo.js';
+import { styleFor,notation } from './styles.js';
 import { createMobileUI } from './mobile.js';
 import { TeamMatch } from './team.js';
 import { MiniGame, MINI_MODES } from './minigames.js';
@@ -77,7 +79,10 @@ function pickStage() {
   if(value>=0) return stages[value]||stages[0];
   if(value===-2) return stages[Math.floor(Math.random()*stages.length)];
   const ch=CHARS[G.sel[G.mode==='arcade'?1:0]];
-  const home=ch.homeStage||(['temple','temple','rooftop','rooftop','temple','docks','rooftop','docks'][G.sel[G.mode==='arcade'?1:0]]);
+  return homeStage(ch);
+}
+function homeStage(ch){
+  const home=ch.homeStage||['temple','temple','rooftop','rooftop','temple','docks','rooftop','docks'][CHARS.indexOf(ch)];
   return stages.find(s=>s.id===home)||stages[0];
 }
 async function startMini() {
@@ -133,6 +138,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) autoP
 syncUI();
 // Bind the menu first so even a tap during portrait decoding is accepted.
 const preparation=loadArt(true).then(()=>{G.prepared=true;syncUI();});
+createDojo({characters:CHARS,homeStage,preparation,input,getIndex:()=>G.sel[0],practice(index){
+  G.sel=[index,index===1?0:1];
+  launch('training');confirmSelection(0);go('vs');
+}});
 
 function startMatch() {
   const [a, b] = G.sel;
@@ -258,10 +267,12 @@ function portrait(ci,alt,x,y,scale,flip) {
   ctx.drawImage(img,-sp.ox,-sp.oy,sp.w,sp.h);ctx.restore();
 }
 function moveList() {
-  const cols = G.mode === 'versus' ? [0, 1] : [0];
+  const cols = isLocal() ? [0, 1] : [0];
   cols.forEach((pi) => {
-    const ch = CHARS[G.sel[pi]], x = cols.length > 1 ? 8 + pi * 160 : 70;
+    const ch = G.match.f[pi].ch, x = cols.length > 1 ? 8 + pi * 160 : 70;
     text(ctx, ch.name, x, 8, { scale: 2, color: FIRE, outline: DARK });
+    styleFor(ch).combos.forEach((c,i)=>text(ctx,c.name+'   '+notation(c.keys),x,188+10*i,
+      {color:'#ffbb83',maxWidth:147}));
     [...ch.specials, ch.super, ch.super2].forEach((sp, i) => {
       const y = 32 + i * 19 + (i >= ch.specials.length ? 8 : 0), sup = i >= ch.specials.length;
       text(ctx, sp.name, x, y, { color: sup ? '#ffd23a' : '#fff', shadow: '#0a0a14' });
@@ -308,7 +319,8 @@ function draw(alpha=1) {
       });
       const ch=CHARS[G.sel[0]];text(ctx,ch.name+'   /   '+ch.title,C,178,{scale:1.25,align:'center',color:'#ff9d67'});
       line(isTeam()?G.picks.map((p,i)=>(i?'BLEU ':'ORANGE ')+p.map(c=>CHARS[c].name).join(' + ')).join('  /  '):ch.specials.slice(0,3).map(m=>m.name).join(' / '),192,'#b1dae8');
-      line(isTeam()?'2 MEMBRES DIFFERENTS / T ET Y : RELAIS':isLocal()?'J1 : ZQSD + U   J2 : FLECHES + O':'SÉLECTIONNE UN PORTRAIT OU VALIDE AVEC POING',210,'#a8a8c0');
+      if(!isTeam()&&!MINI_MODES[G.mode])line(styleFor(ch).title+'   •   '+styleFor(ch).combos.map(c=>notation(c.keys)).join('  /  '),201,'#ffcb94');
+      line(isTeam()?'2 MEMBRES DIFFERENTS / T ET Y : RELAIS':isLocal()?'J1 : ZQSD + U   J2 : FLECHES + O':'SÉLECTIONNE UN PORTRAIT OU VALIDE AVEC POING',212,'#a8a8c0');
       break;
     }
     case 'vs': {

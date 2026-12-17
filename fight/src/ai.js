@@ -29,6 +29,14 @@ export class CPU {
       this.jumpSeen = true;
       if (R() < react) { o.cmd = R() < 0.7 ? { k: 'b', sp: sp('aa') } : null; if (!o.cmd) { o.down = true; o.b = true; } return o; }
     }
+    // A CPU also needs a fresh input and a confirmed hit at each link.
+    if(this.route){
+      if(me.ch.id!==this.route.owner||!me.sequence||me.sequence===3||me.confirm&&!me.confirmHit)this.route=null;
+      else{
+        if(me.canLink(opp)&&!me.btn)o[this.route.keys[me.sequence]]=true;
+        return o;
+      }
+    }
     // Enchaînement : annule un coup qui touche en coup spécial
     if (me.state === 'attack' && me.confirm && me.move.cancel && !me.move.type && R() < react * 0.2) {
       const s = me.meter >= 100 && R() < 0.6 ? sup() : R() < 0.5 ? sp('rush', 'close') : sp('aa', 'close');
@@ -71,7 +79,11 @@ export class CPU {
       else if (r < 0.92) go([away], 14);
       else go([], 10);
     } else {
-      if (r < 0.24) go([], 2, 'a');
+      if(d<44&&R()<[.14,.28,.45][lv]){
+        this.route={owner:me.ch.id,keys:me.style.combos[R()<.5?0:1].keys};
+        o[this.route.keys[0]]=true;
+      }
+      else if (r < 0.24) go([], 2, 'a');
       else if (r < 0.44) go(['down'], 3, 'c');
       else if (r < 0.58) go([], 2, 'b');
       else if (r < 0.68 && d < 40) go([], 2, null, { k: 'b', throw: true });

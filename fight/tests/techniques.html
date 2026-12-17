@@ -16,6 +16,7 @@ canvas{display:block;width:100%;margin:auto}footer{text-align:center;color:#b0bb
 </header><canvas width="1440" height="760"></canvas><footer id="status">Chargement…</footer></main>
 <script type="module">
 import {CHARS} from '../src/chars.js';
+import {styleFor} from '../src/styles.js';
 import {matchArt,loadArt} from '../src/art.js';
 import {Match,FLOOR} from '../src/game.js';
 import {makeStages} from '../src/stages.js';
@@ -42,7 +43,10 @@ function advance(){
  if(chain){
   // The target is hidden in this solo view. Simulate a confirmed contact
   // to let the regular command parser drive the same links as a live match.
-  if(f.move&&f.f===f.move.s)f.confirm=f.confirmHit=true;
+  if(f.move&&f.f===f.move.s){
+   f.confirm=f.confirmHit=true;
+   match.f[1].state='hit';match.f[1].stun=22;
+  }
   match.step({down:tick<chain.hold,...chain.inputs[tick]},{});tick++;
   return;
  }
@@ -88,6 +92,11 @@ async function load(){
  const request=++job;ready=false;out.textContent='Chargement…';ch=CHARS[who.selectedIndex];
  stage=stages.find(s=>s.id===(ch.homeStage||base[who.selectedIndex]))||stages[0];
  action.replaceChildren(new Option('Saut avant','jump'),new Option('Saut arrière','back'));
+ for(const [i,c] of styleFor(ch).combos.entries()){
+  chains['combo'+i]={label:'Combo · '+c.name,length:39,inputs:{
+   2:{[c.keys[0]]:true},6:{[c.keys[1]]:true},11:{[c.keys[2]]:true}
+  }};
+ }
  for(const [key,c] of Object.entries(chains))action.add(new Option(c.label,key));
  [...ch.specials,ch.super,ch.super2].forEach((m,i)=>action.add(new Option((i>5?'Furie · ':'')+m.name,String(i))));
  action.value=ch.id==='akio'?'1':'0';

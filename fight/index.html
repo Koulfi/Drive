@@ -116,6 +116,7 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
  <button id="home" aria-label="Retour au menu"><svg><use href="#arrow"/></svg> Menu</button>
  <nav aria-label="Outils">
   <button id="sound" aria-label="Activer le son"><svg class="speaker"><use href="#speaker"/></svg><span>Son</span></button>
+  <button id="dojo-open" aria-label="Dojo"><svg><use href="#speed"/></svg>Dojo</button>
   <button id="guide-open" aria-label="Commandes"><svg><use href="#pad"/></svg><span>Commandes</span></button>
   <button id="options-open" aria-label="Réglages"><svg><use href="#settings"/></svg><span>Réglages</span></button>
   <button id="fullscreen" aria-label="Plein écran" title="Plein écran"><svg><use href="#expand"/></svg></button>
@@ -142,6 +143,31 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
   </div>
  </section>
 </section>
+<dialog id="dojo" aria-labelledby="dojo-title">
+ <form method="dialog"><h2 id="dojo-title">Dojo</h2><span id="dojo-count"></span><button aria-label="Fermer">×</button></form>
+ <div class="dojo-grid">
+  <div class="dojo-stage">
+   <canvas id="dojo-view" width="1040" height="600" aria-label="Démonstration en combat"></canvas>
+   <div id="dojo-state" role="status"></div>
+   <div class="dojo-controls">
+    <button id="dojo-speed" aria-pressed="false">Ralenti × 0,5</button>
+    <button id="dojo-replay">↻ Revoir</button>
+   </div>
+  </div>
+  <div class="dojo-details">
+   <div class="dojo-pick">
+    <button id="dojo-prev" aria-label="Combattant précédent">‹</button>
+    <select id="dojo-cast" aria-label="Combattant du dojo"></select>
+    <button id="dojo-next" aria-label="Combattant suivant">›</button>
+   </div>
+   <button id="dojo-stance"></button>
+   <button id="dojo-hand" class="dojo-route"></button>
+   <button id="dojo-foot" class="dojo-route"></button>
+   <p>Enchaîne dès que le coup touche. P = poing, K = pied, + = coup fort.</p>
+   <button id="dojo-practice">S’entraîner</button>
+  </div>
+ </div>
+</dialog>
 <dialog id="options" aria-labelledby="opts-title">
  <form method="dialog"><h2 id="opts-title">Réglages</h2><button aria-label="Fermer">×</button></form>
  <div class="options">
@@ -178,6 +204,7 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
  <tr><td>Spécial</td><td>Espace</td><td>Maj droite</td></tr>
  <tr><td>Esquive</td><td>Maj gauche ou U + J</td><td>O + L</td></tr>
  <tr><td>Relais</td><td>T</td><td>Y</td></tr></tbody></table>
+ <h3>Enchaînements</h3><p>Au menu, ouvre le Dojo pour voir les deux séries de chaque combattant. Reste debout, relâche la direction et appuie une fois par frappe. Les deux premières doivent toucher. P et K désignent le poing et le pied. Le signe + indique une frappe forte.</p>
  <h3>Esquive</h3><p>Au sol, appuie sur Esquive pour avancer ou maintiens la direction arrière pour reculer. Une esquive coûte 20 POW. Le témoin se rallume après la recharge. Les projections restent possibles.</p>
  <h3>Techniques</h3><p>Combine Spécial et une direction, ou lance ton spécial en sautant. À pleine puissance, appuie sur Furie ou associe Spécial et une frappe forte.</p>
  <p>Échap met la partie en pause. F2 contrôle le son et V active le filtre CRT. En entraînement, R replace les combattants et B active la garde.</p>

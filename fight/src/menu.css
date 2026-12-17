@@ -101,7 +101,7 @@ body.immersive #stickzone{height:160px}
 }
 @media(max-width:720px) and (orientation:portrait){
  :root{--gutter:5vw}.lobby header{top:var(--safe-top)}
- nav{gap:5px}header{padding:10px 4vw}header button,header #listen[hidden]{display:none}
+ nav{gap:5px}header{padding:10px 4vw}header button{padding:7px;min-height:37px}
 #fullscreen{padding:9px;min-height:38px}header button span{display:none}
  #lobby{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:24px;padding-top:max(24svh,178px);padding-bottom:calc(22px + var(--safe-bottom))}
  .lobby:before{background-size:auto 50%;background-position:93% top}
@@ -129,4 +129,53 @@ body.immersive #stickzone{height:160px}
  .challenges{width:48vw}.challenges h2{margin-bottom:7px;font-size:18px}
  .challenges button{height:max(61px,19vh);padding:7px}.challenges svg{width:17px;height:17px}
  .challenges strong{font-size:clamp(13px,1.95vw,18px);white-space:normal;text-align:left}
+}
+
+/* Le dojo s'ouvre au menu. Il ne remplace jamais les images d'un match en cours. */
+body:not(.lobby) #dojo-open{display:none}
+#dojo-open{color:#ffb381;border-color:#ff935a78;background:#241912e8}
+#dojo{width:min(920px,95vw);padding:clamp(14px,2.2vw,24px);text-align:left;overflow:auto;touch-action:pan-y;
+ background:linear-gradient(140deg,#1d2736,#101622 70%);box-sizing:border-box}
+#dojo form{justify-content:flex-start;gap:14px}#dojo form button{margin-left:auto}
+#dojo-count{border-left:1px solid #576069;padding-left:14px;color:#ffaf79;font:700 14px Inter}
+.dojo-grid{display:grid;grid-template-columns:1.75fr 1fr;align-items:start;gap:22px}
+.dojo-stage{position:relative;background:#0a1018;border:1px solid #ffffff25;border-radius:8px;overflow:hidden}
+#dojo-view{display:block;width:100%;height:auto;aspect-ratio:26/15;transition:opacity .15s}
+#dojo-state{position:absolute;top:10px;left:10px;padding:5px 10px;background:#0a0d16e0;color:#ffe4c5;font:700 12px Inter;border-left:3px solid #ff793b}
+.dojo-controls,.dojo-pick,.dojo-route{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dojo-controls{padding:9px 10px}
+#dojo button{min-height:36px;border-radius:6px;border:1px solid #455064;color:#e0e6f4;background:#1a2331;font:650 13px Inter;padding:6px 11px}
+#dojo form button,.dojo-pick button{font-size:23px!important;line-height:1!important;min-width:36px}
+#dojo button:hover{border-color:#ff904c}
+#dojo button[aria-pressed=true]{background:#35251f;color:#ffd2af;border-color:#ff854a}
+.dojo-pick select{flex:1;min-width:0;background:#0b111c;color:white;border:1px solid #485061;border-radius:6px;
+ font:italic 800 24px Tour,Impact,sans-serif;padding:4px 12px;height:40px}
+.dojo-details{display:grid;gap:10px}
+#dojo-stance{text-align:left}
+#dojo[open] #dojo-stance:before{content:'◈';color:#ff894d;margin-right:8px}
+#dojo .dojo-route{text-align:left;min-height:58px}
+.dojo-route small{display:block;font:550 11px Inter;color:#bcc9dc;margin-top:4px}
+.dojo-keys{display:flex;gap:4px}
+.dojo-keys b{display:grid;place-items:center;min-width:27px;height:29px;font:700 13px Inter;border:1px solid #596374;background:#0c1320;color:#f5f7fb;border-radius:5px}
+.dojo-keys b.lit{background:#ff985e;border-color:#ffb581;color:#180e0c}
+#dojo .dojo-details p{margin:0 0 2px;color:#c3cdde;font:500 12px/1.45 Inter}
+#dojo #dojo-practice{border:0;background:#ff7942;color:#1b100d;font-weight:800;min-height:42px}
+#dojo #dojo-practice:hover{background:#ffab69}
+@media(max-width:720px) and (orientation:portrait){
+ .lobby header nav button{display:inline-flex;padding:7px;min-height:37px;gap:4px;font-size:12px}
+ #dojo{max-height:96dvh}#dojo form{margin-bottom:10px}
+ .dojo-grid{grid-template-columns:1fr;gap:12px}.dojo-details{gap:7px}
+ #dojo .dojo-route{min-height:48px}#dojo-view{max-height:31dvh;object-fit:contain}
+ .dojo-controls{padding:5px 8px}
+}
+@media (orientation:landscape) and (max-height:570px){
+ #dojo{width:min(920px,96vw);max-height:97dvh;padding:9px 13px}
+ #dojo form{margin-bottom:5px}#dojo-title{font-size:26px}
+ .dojo-grid{grid-template-columns:minmax(0,1.65fr) minmax(243px,1fr);gap:12px;align-items:center}
+ #dojo-view{max-height:calc(95dvh - 106px);object-fit:contain}
+ .dojo-details{gap:5px}.dojo-controls{padding:4px 6px}
+ #dojo button,#dojo #dojo-practice{padding:3px 7px;min-height:32px;font-size:12px}
+ #dojo .dojo-route{min-height:40px}
+ .dojo-pick select{height:34px;font-size:20px}.dojo-route small{margin-top:0;font-size:10px}
+ #dojo .dojo-details p{font-size:10px;line-height:1.25}
 }

@@ -4,6 +4,7 @@ import { drawImpact, drawDust, drawGuard } from './vfx.js';
 import { Fighter } from './fighter.js';
 import { THROW } from './data.js';
 import { text, FIRE, ICE } from './font.js';
+import { keyboard,symbols } from './styles.js';
 
 export const VIEW_W = 320, VIEW_H = 224, STAGE_W = 1200, FLOOR = 198;
 const NONE = {};
@@ -238,7 +239,8 @@ export class Match {
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
     this.fx.push({type:'impact',paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
-    if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
+    if(h.signature)this.callout(att,h);
+    else if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     if(def.hp<=0||heavy||def.comboT===0)this.vocal(def,def.hp<=0?'ko':'hurt');
     this.hitstop = Math.min(h.hitstop||5,h.fury?8:heavy?5:2);
@@ -333,6 +335,20 @@ export class Match {
     ctx.fillStyle = '#0a0a14'; ctx.fillRect(this.viewW / 2 - 15, 6, 30, 19);
     text(ctx, secs, this.viewW / 2 + 1, 9, { scale: 2, color: this.timer < 600 && (this.t & 16) ? ['#fff', '#fff', '#fbb', '#f88', '#f55', '#f33', '#d11'] : FIRE, align: 'center' });
 
+    if(this.training&&this.phase==='fight'&&!this.banner){
+      const p=this.f[0],[hand,foot]=p.style.combos;
+      const labels=document.body.classList.contains('touch')?symbols:keyboard;
+      const progress=p.sequence?(p.sequence-1+(p.confirmHit?1:0)):0;
+      const row=[labels[hand.keys[0]],labels[hand.keys[1]],
+        progress===3?labels[p.move.signature[2]]:labels[hand.keys[2]]+' / '+labels[foot.keys[2]]];
+      const start=this.viewW/2-39;
+      ctx.fillStyle='#0a101ddd';ctx.fillRect(start,36,78,13);
+      for(let j=0;j<3;j++){
+        const x=start+j*21;
+        if(j<progress){ctx.fillStyle='#ff995c';ctx.fillRect(x+1,37,j===2?34:19,11);}
+        text(ctx,row[j],x+(j===2?18:10),39,{align:'center',color:j<progress?'#14131c':'#fff',scale:.94});
+      }
+    }
     const b = this.banner;
     if (b) {
       const s = b.big ? 5 : 3, pop = b.t < 6 ? 1 + (6 - b.t) * 0.0 : 1;

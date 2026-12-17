@@ -145,7 +145,7 @@ export function splitGuard(frame,body,id,strike){
   copy.getContext('2d').putImageData(tile,-x0,-y0);
   return {copy,x0,y0};
  }
- return {near:crop(near),...straightArm(strike,scale,rf,id),shoulder,elbow,far,hand};
+ return {near:crop(near),nearHand:pt(hx,hy),...straightArm(strike,scale,rf,id),shoulder,elbow,far,hand};
 }
 
 // The extended direct contains a continuous shoulder-to-fist silhouette.

@@ -101,6 +101,12 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 
 ## Enchaînements
 
+Le **Dojo** du menu présente les 32 combattants dans leur arène. Sélectionnez un nom pour voir sa garde, sa marche et son recul. Les deux boutons de combinaison montrent les frappes à vitesse normale ou au ralenti. **S’entraîner** ouvre directement la rencontre avec ce combattant.
+
+Chaque combattant possède deux séries personnelles à trois frappes. Les deux premiers appuis sont communs aux deux séries d’un même personnage. La dernière touche choisit une finition du poing ou du pied. Pour Akio, essayez U → U → I ou U → U → K. Sur l’écran tactile, ces commandes correspondent à P → P → P+ et P → P → K+. Relâchez la direction et appuyez une fois par coup. Les deux premières frappes doivent toucher un adversaire debout. L’entraînement affiche la progression en haut de l’écran.
+
+Les profils règlent le temps d’appui, la longueur du pas, la hauteur du pied, le mouvement des épaules et la garde. Le centaure avance au trot diagonal. Les séries changent de bras, déplacent le poids du corps et donnent à chaque style un angle de frappe et une récupération propres. Les 64 séquences se jouent avec les quatre boutons de frappe habituels.
+
 Après un direct léger, saisissez le poing fort ou le pied fort puis le spécial, en conservant la direction voulue au moment de presser le bouton. Le jeu mémorise ces appuis pendant la pause d’impact. Le pied haut peut déboucher sur un spécial s’il a touché l’adversaire. S’il est bloqué ou frappe dans le vide, il faut terminer la récupération.
 
 La marche, les appuis bas, les frappes et la garde utilisent les mêmes articulations. Le poing suit une trajectoire guidée et le coude se replie avant un nouveau direct. Sur un enchaînement poing-pied, la jambe démarre pendant le retour du bras. Les appuis se décalent selon le pied au sol. À l’impact, les épaules et le buste continuent de bouger pendant la courte pause du jeu.
@@ -109,6 +115,7 @@ La marche, les appuis bas, les frappes et la garde utilisent les mêmes articula
 
 - [Le banc d’essai vocal](tests/voices.html) charge chaque voix et mesure le signal produit par le navigateur.
 - `node --experimental-default-type=module tests/flow.mjs` contrôle les trajectoires des bras et les pauses d’impact.
+- `node --experimental-default-type=module tests/styles.mjs` reproduit les 64 séries des deux côtés, à plusieurs distances et cadences, avec défense, sans contact et avec des doubles appuis rapides.
 - `node --experimental-default-type=module tests/chains.mjs` vérifie les transitions et les enchaînements en match pour les 32 combattants.
 
 - `node --experimental-default-type=module tests/responsiveness.mjs` contrôle les appuis très brefs, les pauses d’impact, les directions d’esquive, la recharge, les vitesses de marche et les transitions en plein saut.

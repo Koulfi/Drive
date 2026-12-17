@@ -3,6 +3,8 @@ import { drawFighter } from './art.js';
 import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
 import { NORMALS, THROW } from './data.js';
+import { styleFor } from './styles.js';
+import { finishMove } from './combinations.js';
 
 export const GRAVITY = 0.42;
 const FREE = { idle: 1, walk: 1, crouch: 1 };
@@ -17,6 +19,7 @@ const smooth = (a, b, x) => { const k = c01((x - a) / (b - a)); return k * k * (
 export class Fighter {
   constructor(ch, idx, alt) {
     this.ch = ch; this.idx = idx;
+    this.style=styleFor(ch);
     this.mat = alt ? ch.mat2 : ch.mat;
     this.P = Object.assign(Object.create(POSES), ch.poses || {});
     this.sprite = new Sprite();
@@ -39,6 +42,7 @@ export class Fighter {
       hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,
       low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
+      sequence:0,queuedFinish:null,guardBlend:0,prevGuardBlend:0,stepIn:0,
     });
   }
 
@@ -48,7 +52,7 @@ export class Fighter {
   /** Change d'état ; la pose affichée glisse vers la nouvelle en `blend` images. */
   // Snapshot joint targets only at transitions, never a bitmap of the fighter.
   sampleMotion(frame,height=this.y,age=this.time-this.tailStart) {
-    return techniqueAt({state:this.state,move:this.move,frame,phase:this.phase,strong:this.strong,
+    return techniqueAt({state:this.state,move:this.move,frame,phase:this.phase,strong:this.strong,style:this.style,sequence:this.sequence,
       height,vy:this.vy,link:this.link,tail:this.tail,tailAge:age});
   }
   releaseMotion(frame,height=this.y){
@@ -61,6 +65,7 @@ export class Fighter {
       if(this.state==='attack'&&state!=='airhit')this.releaseMotion(this.f);
       else if(state==='airhit')this.tail=null;
     }
+    if(state!=='attack'){this.sequence=0;this.queuedFinish=null;this.stepIn=0;}
     this.state = state; this.f = 0; this.from = this.shown; this.blendN = blend; this.blendT = 0; }
 
   // ---------- Entrées ----------
@@ -117,6 +122,14 @@ export class Fighter {
     if (!air && !cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale * BOX + 6)
       return this.start(THROW, 1, game);
     if (easy || (cmd && (cmd.sp || cmd.throw))) return false;
+    if(cancel&&!air&&!inp.down&&this.canLink(opp)){
+      const routes=this.style.combos;
+      if(this.sequence===1&&k===routes[0].keys[1]){
+        return this.start(NORMALS[k],strong,game,2);
+      }
+      const route=routes.find(c=>c.keys[2]===k);
+      if(this.sequence===2&&route)return this.start(finishMove(this.style,route),1,game,3);
+    }
     if (cancel) {
       const m = this.move;
       const next=NORMALS[this.inp.down?'c'+k:k],rank=v=>(v.sfx==='h'?2:1);
@@ -126,9 +139,19 @@ export class Fighter {
     return this.start(NORMALS[id], strong, game);
   }
 
-  start(m, strong, game) {
+  canLink(opp){
+    return this.state==='attack'&&this.sequence>0&&this.sequence<3&&this.confirmHit&&
+      this.f<=this.move.s+this.move.a+5&&opp.state==='hit'&&opp.stun>0;
+  }
+
+  start(m, strong, game,sequence=0) {
     this.entryLoad=this.state==='prejump'?smooth(0,2,this.f-1):0;
     this.link=this.sampleMotion(this.f-1,this.y,this.time-this.tailStart-1);
+    const opener=NORMALS[this.style.combos[0].keys[0]];
+    this.sequence=sequence||(this.state!=='attack'&&m===opener?1:0);
+    this.stepIn=sequence===2?5:sequence===3?8:0;
+    const finish=this.queuedFinish;
+    this.queuedFinish=null;
     this.tail=null;
     const queued=this.queuedSpecial;
     this.queuedSpecial=null;this.spDir=null;
@@ -138,7 +161,7 @@ export class Fighter {
     if (!this.airborne) {this.vx=0;this.takeoff=false;this.jumpHx=0;}
     if(queued&&(m.cancel||m===NORMALS.d)&&m.sfx==='h'&&!m.type){
       this.spDir=queued.dir;this.spb=m.s+5;
-    }
+    }else if(sequence===2&&finish)this.btn={k:finish,t:m.s+4};
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
     if (m.type) game.callout(this, m);
@@ -155,13 +178,24 @@ export class Fighter {
 
   /** Inputs are sampled even during hitstop: a short tap must not be lost. */
   bufferInput(inp) {
-    for(const k of ['a','b','c','d'])if(inp[k]&&!this.prev[k]){this.btn={k,t:9};if(k==='b')this.throwTechT=6;}
-    if(inp.sp&&!this.prev.sp){
+    const pressed=k=>inp[k]&&(!this.prev[k]||inp.pressed?.includes(k));
+    for(const k of ['a','b','c','d'])if(pressed(k)){
+      const routes=this.style.combos;
+      if(this.sequence===1&&this.btn?.k===routes[0].keys[1]&&!inp.down&&
+        (this.btn.k===k||!pressed(this.btn.k)) && routes.some(c=>c.keys[2]===k)){
+        this.queuedFinish=k;
+      }else{
+        this.btn={k,t:10};
+        this.queuedFinish=null;
+      }
+      if(k==='b')this.throwTechT=6;
+    }
+    if(pressed('sp')){
       // A direction tapped during hit-stop can be released before the next
       // simulation tick. Keep it together with its button, in world space.
       const dir={left:inp.left,right:inp.right,up:inp.up,down:inp.down};
       const bufferedHeavy=this.btn?.k==='b'||this.btn?.k==='d';
-      const simultaneous=(inp.b&&!this.prev.b)||(inp.d&&!this.prev.d);
+      const simultaneous=pressed('b')||pressed('d');
       if(this.state==='attack'&&this.move?.chain&&bufferedHeavy&&!simultaneous){
         this.queuedSpecial={dir:{...dir,chained:true},life:10};
       }else{
@@ -174,7 +208,7 @@ export class Fighter {
       this.dodgeT=13;
       this.dodgeDirection=Number(!!inp.right)-Number(!!inp.left);
       this.chord=chord;
-      if(chord)this.btn=null;
+      if(chord){this.btn=null;this.queuedFinish=null;}
     }
     this.prev={a:inp.a,b:inp.b,c:inp.c,d:inp.d,sp:inp.sp,fury:inp.fury,dodge:inp.dodge};
     this.prev.chord=chord;
@@ -229,7 +263,7 @@ export class Fighter {
     if(this.fub>0)this.fub--;
     if(this.dodgeT>0)this.dodgeT--;
     if(this.dodgeCooldown>0)this.dodgeCooldown--;if(this.throwTechT>0)this.throwTechT--;
-    if (this.btn && --this.btn.t < 0) this.btn = null;
+    if (this.btn && --this.btn.t < 0) {this.btn=null;this.queuedFinish=null;}
     // Double appui : course avant / esquive arrière
     let dash = 0;
     if (this.tapT > 0) this.tapT--;
@@ -280,6 +314,11 @@ export class Fighter {
     }
 
     // Physique
+    // Close some of the distance opened by pushback. Plant before impact.
+    if(this.stepIn&&this.f>0&&this.f<=this.move.s){
+      const s=this.move.s;
+      this.x+=this.facing*this.stepIn*(smooth(0,s,this.f)-smooth(0,s,this.f-1));
+    }
     this.x += this.vx + this.kvx;
     if(this.state==='roll')this.walkPh+=this.vx*this.facing/strideFor(this.ch);
     this.kvx *= 0.84;
@@ -341,7 +380,9 @@ export class Fighter {
     const furyLink=!m.fury&&m.type&&this.confirmHit&&this.meter>=100&&
       (this.fub>0||(this.spb>0&&(this.inp.b||this.inp.d)));
     const buffered=this.btn||this.spb>0||this.fub>0;
-    if((kickLink||m.cancel||furyLink)&&this.confirm&&!this.airborne&&buffered&&this.tryAttack(opp,game,true))return;
+    const routeLink=this.canLink(opp)&&this.btn&&!this.inp.down&&
+      this.style.combos.some(c=>c.keys[this.sequence]===this.btn.k);
+    if((routeLink||kickLink||m.cancel||furyLink)&&this.confirm&&!this.airborne&&buffered&&this.tryAttack(opp,game,true))return;
     if(f===this.voiceAt&&this.phase!==2)game.vocal?.(this,this.cue);
     if (this.phase === 2) { if (--this.landT <= 0) this.endAttack(); return; }
     switch (m.type) {
@@ -532,6 +573,9 @@ export class Fighter {
   }
 
   settleFootwork(){
+    this.prevGuardBlend=this.guardBlend;
+    const blocking=this.holdBack&&this.canBlock;
+    this.guardBlend=c01(this.guardBlend+(blocking?.19:-.14));
     this.prevLow=this.low;
     const low=this.crouching||this.state==='crouch';
     this.low=c01(this.low+(low?.24:-.17));
@@ -563,6 +607,7 @@ export class Fighter {
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
     const interp=(a,b)=>a+(b-a)*alpha;
     const options = {
+      style:this.style,sequence:this.sequence,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
       low:io(interp(this.prevLow,this.low)),tail:this.tail,tailAge:this.time-this.tailStart-1+alpha,
       hitPose:this.hitPose,stun:this.stun+1-alpha,impact:impactAt(this.contactBeat,clock),
       alpha, vy:interp(this.prevVy,this.vy), link:this.link, backward:this.walkBack,

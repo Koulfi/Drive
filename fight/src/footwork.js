@@ -1,19 +1,52 @@
 import {guardAt,keepBody,splitGuard} from './guard.js';
 import {flightAt,techniqueAt} from './technique-motion.js';
+import {styleFor} from './styles.js';
 /** Fighting shuffle. Stride and contact are in world units, independent of display Hz. */
 const tau=2*Math.PI;
 const clamp=u=>Math.min(1,Math.max(0,u));
 const ease=u=>u*u*(3-2*u);
 const wrap=p=>p-Math.floor(p);
 const mix=(a,b,k)=>a+(b-a)*k;
-export const strideFor=ch=>ch.scale*(ch.id==='chiron'?34:29);
-export function stepAt(phase,stride){
- const u=wrap(phase),v=Math.max(0,2*u-1);
+export const strideFor=ch=>ch.scale*styleFor(ch).stride;
+// Support time, early/late lift, asymmetry between feet and shoulder delay.
+// The stance window always covers at least half the cycle so one foot stays down.
+const gaits={
+ slide:[.58,.11,.08,.42],glide:[.54,-.17,.23,.95],march:[.56,.14,.04,.57],
+ stalk:[.62,-.13,.14,1.15],bounce:[.5,.11,-.1,.37],check:[.54,.22,.46,.58],
+ float:[.51,-.08,.12,1.32],lurch:[.62,.24,-.31,.91],prance:[.51,.18,.17,.69],
+ skate:[.56,-.21,-.57,1.05],sway:[.53,.1,.25,1.35],trot:[.52,.1,.02,.56],
+ heavy:[.64,-.18,.06,1.21]
+};
+export function stepAt(phase,stride,style,leg=0){
+ const gait=style&&gaits[style.step];
+ const stance=gait?gait[0]:.5,skew=gait?gait[1]:0;
+ const u=wrap(phase),swing=Math.max(0,(u-stance)/(1-stance));
+ const v=swing+skew*swing*(1-swing)*2;
  // During stance the contact point moves back by exactly the distance travelled.
  // Swing starts and ends at the same velocity as stance, even when walking backwards.
- const lift=Math.sin(Math.PI*v)**2;
- return {x:stride*(.25-u+ease(v)),lift,planted:u<=.5,
+ const lift=Math.sin(Math.PI*v)**2*(gait?1+(leg%2?1:-1)*gait[2]:1);
+ return {x:stride*(stance*.5-u+ease(v)),lift,planted:u<=stance,
   roll:lift*(.085+.24*Math.cos(Math.PI*v))};
+}
+export function stanceAt(style,phase,t,weight,guard,move,direction=1){
+ const gait=gaits[style.step],a=phase*tau;
+ const beat=a-gait[3],wave=Math.sin(beat),sway=style.step==='sway'||style.step==='lurch';
+ const pulse=Math.sin(2*a-gait[3]),breath=t*(.048+style.swing*.021);
+ const breathIn=Math.sin(breath),exhale=Math.sin(breath-.68);
+ const m=guardAt(phase,t,0,false,move,direction);
+ const lift=clamp(Math.max(move?.chamber||0,move?.drive||0,move?.spin||0));
+ const free=1-.8*lift,loose=weight*style.swing*(1-.46*guard);
+ const shoulder=loose*(.21*wave-.065*pulse);
+ const travel=weight*style.bob;
+ m.dx+=free*(weight*(.67*direction+(sway?2.45:1.04)*wave)+.34*breathIn-guard*1.1);
+ m.sink+=free*(style.bend+guard*1.4+travel*(.46+.56*pulse+.19*wave)+.42*exhale);
+ m.lean+=free*(style.pitch+.018*exhale+weight*.028*direction+
+   loose*(sway?.088:.043)*Math.cos(beat+.35)-guard*.045);
+ m.near+=free*(style.near+.057*exhale+loose*(.26*wave+.061*pulse)-guard*.25);
+ m.shoulder+=free*(style.arm+.044*breathIn+shoulder+guard*.14);
+ m.wrist+=free*(style.wrist-.061*exhale-loose*(.26*Math.sin(beat-.52)-.07*pulse)-guard*.25);
+ m.twistStep=loose*.046*Math.sin(beat+.54)*free;
+ return m;
 }
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -138,11 +171,12 @@ const endpoint=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r});
 export function armAt(arms,motion,scale){
  const {shoulder,far,hand,armLength,foreLength}=arms;
  const u=clamp(motion.punch),a=angle(shoulder,far),b=angle(far,hand);
- const targetA=-.02-motion.lean+.91*motion.aim,targetB=-.09-motion.lean+motion.aim;
+ const hook=motion.hook||0;
+ const targetA=-.02-motion.lean+.91*motion.aim+.53*hook,targetB=-.09-motion.lean+motion.aim-.47*hook;
  const base=length(shoulder,far),glove=Math.max(.69*foreLength,length(far,hand)+2.25/scale);
  const sleeve=mix(base,armLength,u),cuff=mix(glove,foreLength,u);
  if(!u)return {lift:a+motion.shoulder,reach:b+motion.wrist,sleeve,cuff};
- const arc=4*u*(1-u)*(.32+1.6*motion.cross+1.95*motion.recoil)/scale;
+ const arc=4*u*(1-u)*(.32+1.6*motion.cross+1.95*motion.recoil+(motion.arc||0))/scale;
  const x=mix(base*Math.cos(a)+glove*Math.cos(b),armLength*Math.cos(targetA)+foreLength*Math.cos(targetB),u);
  const y=mix(base*Math.sin(a)+glove*Math.sin(b),armLength*Math.sin(targetA)+foreLength*Math.sin(targetB),u)+arc;
  const d=Math.min(sleeve+cuff,Math.max(Math.abs(sleeve-cuff)+.001,Math.hypot(x,y)));
@@ -177,12 +211,30 @@ function drawGuard(g,rig,centre,torso,motion,scale){
   paint(g,fore,zero,elbow,reach,0,cuff/foreLength);
  }
  g.drawImage(body.copy,body.x0,body.y0);
- if(arms)paint(g,arms.near,arms.elbow,arms.elbow,motion.near);
+ if(arms){
+  const {elbow,nearHand,near,upper,armLength}=arms,u=motion.inside;
+  if(u>0){
+   // The foreground sleeve sweeps across the chest from the existing
+   // elbow. Only reveal the section that has moved out of the guard.
+   const base=angle(elbow,nearHand);
+   const a=mix(base+motion.near,motion.aim-motion.lean-.31*motion.hook,u);
+   const end={x:elbow.x+u*armLength*1.14,
+    y:elbow.y+u*(motion.aim*9-10+3.1*motion.hook)/scale+4*u*(1-u)*motion.arc/scale};
+   const joint={x:elbow.x+u*2/scale,y:elbow.y-8*u/scale};
+   paint(g,upper,{x:0,y:0},joint,angle(joint,end),0,length(joint,end)/armLength);
+   paint(g,near,elbow,end,a-base);
+   const hand=endpoint(end,a,length(elbow,nearHand));
+   const x=(hand.x-centre.x)*motion.profile,y=hand.y-centre.y;
+   motion.fist={x:torso.x+x*Math.cos(motion.lean)-y*Math.sin(motion.lean),
+    y:torso.y+x*Math.sin(motion.lean)+y*Math.cos(motion.lean)};
+  }else paint(g,near,elbow,elbow,motion.near);
+ }
  g.restore();
 }
 export function drawFootwork(g,frame,ch,o,pose){
  const attacking=o.state==='attack';
- const move=techniqueAt(o);
+ const style=o.style||styleFor(ch);
+ const move=techniqueAt(o.style?o:{...o,style});
  if(attacking&&!move&&pose!==0)return false;
 
  const rig=frame.rig;if(!rig)return false;
@@ -195,7 +247,8 @@ export function drawFootwork(g,frame,ch,o,pose){
  const walking=o.walkBlend??(o.state==='walk'?1:0);
  const weight=ease(Math.max(0,Math.min(1,walking)));
  const stride=strideFor(ch)/(ch.scale*scale);
- const motion=guardAt(phase,t,weight,o.backward,move,o.walkDirection);
+ const direction=o.walkDirection??(o.backward?-1:1);
+ const motion=stanceAt(style,phase,t,weight,o.guardBlend||0,move,direction);
  const momentum=o.momentum||0,dir=o.rollDir||1;
  motion.dx+=1.3*momentum+dir*evade*4;
  motion.sink+=evade*(horse?6:14);
@@ -241,12 +294,15 @@ export function drawFootwork(g,frame,ch,o,pose){
  motion.shoulder+=.4*air.load-.41*air.tuck+.24*air.land+(move?.shoulder||0);
  motion.wrist+=.33*air.air-.32*air.land+(move?.wrist||0);
  motion.aim=move?.aim||0;
+ motion.hook=move?.hook||0;
+ motion.arc=move?.arc||0;
+ motion.inside=move?.inside||0;
  motion.cross=move?.cross||0;
  motion.recoil=move?.recoil||0;
  // Shoulders lead the pelvis slightly. Pass through a narrower profile on
  // both sides without dissolving one silhouette into another.
  const shoulders=turn+.24*spin;
- motion.profile=1-.23*spin*Math.sin(shoulders)**2-.055*motion.cross;
+ motion.profile=1-.23*spin*Math.sin(shoulders)**2-.055*motion.cross+motion.twistStep;
  motion.back=spin>.5&&Math.cos(shoulders)<-.08;motion.twist=-.09*depth;
  const {dx,sink,lean}=motion;
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
@@ -258,16 +314,22 @@ export function drawFootwork(g,frame,ch,o,pose){
  for(let layer=0;layer<legs.length;layer++){
   const i=order?order[layer]:layer,leg=legs[i];
   const {hip,knee,ankle,upper,lower,bend}=leg;
-  const step=stepAt(phase+(horse?[0,.5,.75,.25][i]:i*.5),stride);
+  const step=stepAt(phase+(horse?[0,.5,.5,0][i]:i*.5),stride,style,i);
   const pivot={x:hip.x+dx/scale,y:hip.y+sink/scale+(hip.x-centre.x)*lean};
   if(spin)pivot.x=mix(pivot.x,torso.x+(hip.x-centre.x)*across,spin);
-  const inward=horse?0:(i===0?1:-1)*stride*.071;
+  const inward=horse?0:(i===0?1:-1)*stride*.052;
+  const spread=(horse?0:(i===0?-1:1)*style.width/scale)*(1-air.air);
   // Return the free foot first, keeping the support ankle planted longer.
   const transfer=weight*(1-weight);
   const stepWeight=Math.max(weight+transfer*(.36-.86*step.lift),advance);
-  const pivotHeel=!horse&&i===0?motion.cross*(1-air.air):0;
-  let foot={x:ankle.x+(step.x+inward)*stepWeight,
-   y:ankle.y-(stepWeight*step.lift*(horse?2.45:3.1+advance*3)+1.08*pivotHeel)/scale};
+  const pivotHeel=!horse&&i===0?(motion.cross+(move?.plant||0))*(1-air.air):0;
+  let foot={x:ankle.x+spread+(step.x+inward)*stepWeight+1.5*pivotHeel/scale,
+   y:ankle.y-(stepWeight*step.lift*(style.lift+advance*2)+1.23*pivotHeel)/scale};
+  if(move?.advance&&!horse){
+   const plant=move.advance/ch.scale/scale;
+   foot.x+=i?plant*.27:-plant*.68;
+   if(i===0)foot.y-=Math.sin(clamp(move.advance/8)*Math.PI)*1.25/scale;
+  }
   if(spin&&i===0)foot.x=mix(foot.x,centre.x-(3+across*3)/scale,spin);
   if(move?.down&&o.move?.pose?.[1]==='slide'&&i===0)foot.x-=move.chamber*10/scale;
   const fold=kneeAt(pivot,foot,upper,lower,bend),fwd=i===legs.length-1;
@@ -275,7 +337,7 @@ export function drawFootwork(g,frame,ch,o,pose){
                y:knee.y+(foot.y-ankle.y)*.5+(pivot.y-hip.y)*.5};
   const flex=horse?.4:fwd?.56:bend<0?.12:.35;
   let mid={x:mix(guide.x,fold.x,flex)+step.lift*weight*.6/scale,y:mix(guide.y,fold.y,flex)};
-  let toe=step.roll*stepWeight*(advance?1:o.walkDirection??(o.backward?-1:1))+.16*depth*spin+.15*pivotHeel;
+  let toe=step.roll*stepWeight*mix(direction,1,advance)+.16*depth*spin+.15*pivotHeel;
   // Compress against the planted ankle, then free the two knees at
   // different rates. The rear heel comes up behind the pelvis at the apex.
   const compression=clamp(air.compress/7+(move?.sink||0)/12+evade+low);
@@ -307,12 +369,12 @@ export function drawFootwork(g,frame,ch,o,pose){
    // Fold at the knee, extend from the hip, then recover in the opposite order.
    // The support leg remains solved against its original ground contact.
    const {chamber,extension,high}=move;
-   const thigh=mix(angle(pivot,mid),-.19-.31*high,chamber)+.11*extension;
-   const calf=mix(angle(mid,foot),1.88,chamber);
-   const shin=mix(calf,.16-.57*high+move.down,extension);
+   const thigh=mix(angle(pivot,mid),-.19-.31*high,chamber)+.11*extension+move.thigh;
+   const calf=mix(angle(mid,foot),1.88+move.fold,chamber);
+   const shin=mix(calf,.16-.57*high+move.down,extension)+move.shin;
    mid=endpoint(pivot,thigh,mix(length(pivot,mid),upper,chamber));
    foot=endpoint(mid,shin,mix(length(mid,foot),lower,chamber));
-   toe=mix(toe,.77,chamber)-(1.82-move.down)*extension;
+   toe=mix(toe,.77,chamber)-(1.82-move.down)*extension+move.ankle;
    if(spin){
     // Project the hip, knee and heel from a circular sweep in depth.
     // Foreshortening is applied independently to each bone.

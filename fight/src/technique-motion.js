@@ -6,7 +6,8 @@ const ramp=(t,a,b)=>{const u=clamp((t-a)/Math.max(.001,b-a));return u*u*(3-2*u);
 const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const tau=2*Math.PI;
 const neutral=()=>({chamber:0,extension:0,high:0,punch:0,load:0,drive:0,brace:0,recoil:0,
- shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0});
+ shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0,
+ arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0});
 
 // At f=0 the simulator has just accepted the command. Use that first display
 // interval as part of the wind-up, and still arrive exactly on the active tick.
@@ -72,7 +73,7 @@ function connect(p,from,f,s){
   if(key==='turn'&&a)a=-((tau-a%tau)%tau);
   // The new hips and knee are already moving as the previous fist folds.
   // A repeated strike instead reloads that joint before extending again.
-  const tip=key==='punch'||key==='extension';
+  const tip=key==='punch'||key==='extension'||key==='inside';
   const wrist=key==='wrist'||key==='guard'||key==='chamber';
   const release=ramp(f,0,duration*(tip?.67:wrist?1:.82));
   if((key==='aim'&&from.punch>.1)||(key==='down'&&from.extension>.1)){
@@ -87,7 +88,63 @@ function connect(p,from,f,s){
  }
  return p;
 }
-function normal(m,f,kind,link){
+// Hook angle, fist arc, contact direction, torso rotation.
+const hands={
+ straight:[.08,-1.8,.025,.13],hook:[.97,-3.9,.05,.29],palm:[.24,2.4,-.14,.12],
+ back:[.47,-5.7,.1,.23],over:[.36,-7.2,.26,.26],hammer:[.6,-8.6,.39,.2]
+};
+// Thigh and shin direction at impact, ankle roll, knee chamber and swivel.
+const feet={
+ front:[-.24,-.14,-1.35,-.73,.46],snap:[-.41,-.35,-.89,-.68,.64],
+ round:[-.37,-.27,-.55,-.48,1],heel:[-.27,-.2,-1.48,-.41,.84],
+ thrust:[-.17,-.1,-1.34,-.6,.64],blade:[-.31,-.24,-.98,-.38,.95],
+ axe:[-.62,-.51,-.82,-.9,.55]
+};
+function personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder){
+ const s=m.s,end=s+m.a,finish=!!m.signature;
+ const opening=pulse(f,0,s*.65,s+.6,end+.74*m.r);
+ const through=pulse(f,s*.6,s+1,s+1,end+.53*m.r);
+ const level=finish?1:hard?.83:.44;
+ if(sequence>=2)p.advance=(finish?8:5)*pulse(f,0,s,s,end+m.r*.7);
+ if(!knee){
+  const [hook,arc,aim,rotation]=hands[style.hands];
+  // An inside follow-up uses the other hand. Keep the lead glove covering
+  // the cheek while the other shoulder comes through.
+  if(sequence===2){
+   p.inside=p.punch;p.punch=0;
+   p.shoulder+=.24*opening;p.wrist-=.29*opening;
+   p.dx+=1.75*hip;
+  }
+  p.hook=hook*level*shoulder;
+  p.arc=arc*level*opening;
+  p.aim=aim*level*shoulder+.085*level*through;
+  p.cross+=rotation*level*opening;
+  p.sink+=level*(through*(style.hands==='hammer'?3:1.2)-.82*opening);
+  p.lean+=level*(.048*through-.067*p.load);
+  p.guard-=.17*level*through;
+  p.dx+=level*(1.55*through-.68*p.load);
+ }else{
+  const [thigh,shin,ankle,fold,pivot]=feet[style.feet];
+  // Load over the standing foot, unfold from the knee and return heel
+  // first. The axe kick passes above its target before descending.
+  const axe=style.feet==='axe'&&hard;
+  const coil=pulse(f,0,.49*s,.49*s,s+.5);
+  const chop=axe?pulse(f,.2*s,.79*s,.79*s,s+1.6):0;
+  const height=hard?0:.35,drive=p.extension;
+  const lift=fold*coil;
+  p.thigh=(thigh+height-(-.19-.31*p.high+.11))*drive+lift*.48-.46*chop;
+  p.shin=(shin+height-(.16-.57*p.high))*drive-.62*chop;
+  p.ankle=(ankle+1.05)*drive+.15*coil-.12*chop;
+  p.fold=(style.feet==='round'?.48:.23)*(coil+.5*p.recoil);
+  p.plant=pivot*opening;
+  p.dx+=-1.6*coil+1.35*through-.88*p.recoil;
+  p.sink+=1.72*coil-1.14*drive;
+  p.shoulder-=.46*p.plant;p.wrist+=.33*p.plant;
+  p.guard+=.45*p.plant-.32*p.recoil;
+  p.lean+=.095*coil-.084*p.plant+.085*p.recoil;
+ }
+}
+function normal(m,f,kind,link,style,sequence){
  const p={...neutral(),...strikeAt(m,f)};
  const knee=kind==='hk'||kind==='lk',hard=kind==='hp'||kind==='hk';
  const force=hard?1:.64;
@@ -106,6 +163,7 @@ function normal(m,f,kind,link){
   p.wrist-=.28*p.recoil;
   p.dx+=.8*p.cross;
  }
+ if(style&&!m.crouch)personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder);
  if(m.crouch){
   if(knee){
    p.down=.61*hip;p.sink=(hard?4:2)*hip;p.high=0;
@@ -131,7 +189,7 @@ export function techniqueAt(o){
  const m=o.move,f=Math.max(0,(o.frame??0)+(o.alpha??0));
  if(o.state!=='attack'||!m||o.phase===2)return residual(o.tail,o.tailAge);
  const kind=normalKind(m);
- if(kind)return normal(m,f,kind,o.link);
+ if(kind)return normal(m,f,kind,o.link,o.style,o.sequence);
  if(!m.type&&!m.air)return null;
  const p=neutral(),s=m.s,age=f-s,duration=m.dur?.[o.strong||0]??m.a??0;
 

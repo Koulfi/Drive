@@ -100,6 +100,10 @@ export class Input {
     o.left = t.left > 0 && t.left > t.right; o.right = t.right > 0 && t.right > t.left;
     o.up = t.up > 0 && t.up > t.down; o.down = t.down > 0 && t.down > t.up;
     for (const n of BTNS) o[n] = t[n] > 0;
+    // A release and a new press can both fall between two fixed ticks.
+    // Preserve the fresh edge even when the previous sample was also down.
+    if(this.taps.size)o.pressed=BTNS.filter(n=>
+      MAP[i][n]?.some(code=>this.taps.has(code))||i===0&&this.taps.has('touch:'+n));
     if (i === 0) {
       const s = this.stick;
       if (s.on) { o.left = s.x < 0; o.right = s.x > 0; o.up = s.y < 0; o.down = s.y > 0; }

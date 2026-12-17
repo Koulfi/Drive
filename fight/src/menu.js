@@ -81,7 +81,7 @@ export function createMenu({audio,input,launch,home,characters,getCharacter}){
   if(hint.textContent!==msg){hint.textContent=msg;dodge.dataset.ready=String(msg==='Prête');}
  }
  return {
-  modal:()=>options.open||guide.open,
+  modal:()=>options.open||guide.open||$('dojo').open,
   toggleFilter(){ $('filter').click(); },
   updateDodge,
   navigate(m){
