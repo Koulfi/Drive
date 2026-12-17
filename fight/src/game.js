@@ -15,6 +15,17 @@ function disc(ctx, cx, cy, r, color) {
   ctx.fillStyle=color;ctx.beginPath();ctx.arc(cx,cy,Math.max(0,r),0,Math.PI*2);ctx.fill();
 }
 
+// The collision rectangle remains authoritative for gameplay. When the
+// striking limb is visible, place the spark on its first contact with the
+// opponent. Leave the effect there after the limb starts coming back.
+export function locateImpact(e,f){
+ if(!f?.contact||f.time!==e.anchor?.tick||f.hidden||f.state!=='attack')return;
+ const {x,y}=f.contact,{cx,cy}=e.anchor;
+ const reach=f.x+f.facing*x,level=f.y-y;
+ e.x=clamp(reach,cx-9,cx+9);
+ e.y=clamp(level,cy-17,cy+17);
+}
+
 export class Match {
   constructor({ chars, stage, audio, onEnd, roundTime = 99, viewWidth = 400, width = STAGE_W }) {
     this.stage = stage; this.audio = audio; this.onEnd = onEnd; this.roundTime = roundTime; this.viewW=viewWidth; this.width=width;
@@ -209,6 +220,8 @@ export class Match {
     const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
     const blocked=!!(def.canBlock && def.holdBack && guard && h.lvl !== 'throw');
     const beat={at:this.t,heavy,blocked};
+    const anchor=!special&&!isProj&&!h.throw&&att.move?
+      {index:att.idx,tick:att.time,cx:x,cy:y}:null;
     def.hardHit=heavy;def.impactDir=-dir*def.facing;
     def.hitPose=def.crouching?'hitC':h.lvl==='low'||y-def.y<46*def.ch.scale?'hitLo':'hitHi';
     def.contactBeat={...beat,receiving:true};
@@ -220,7 +233,7 @@ export class Match {
       if (special&&!perfect) def.hp = Math.max(1, def.hp - dmgBase * 0.12);
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
       att.gain(2); def.gain(1.5);
-      this.fx.push({ type: 'block', x, y, t: 0, max: 10,perfect });
+      this.fx.push({ type: 'block', x, y, anchor, t: 0, max: 10,perfect });
       if(perfect){def.gain(6);this.calls[def.idx]={name:'GARDE PARFAITE',t:44};}
       this.sfx('block'); this.hitstop = 2;
       return true;
@@ -249,7 +262,7 @@ export class Match {
       def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs+(counter?2:0); def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
-    this.fx.push({type:'impact',paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
+    this.fx.push({type:'impact',anchor,paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
     if(h.signature)this.callout(att,h);
     else if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
@@ -291,6 +304,7 @@ export class Match {
   drawProj(ctx,p,cam){drawSpell(ctx,p.m.effect?p:{...p,m:{...p.m,effect:p.m.kind||'plasma'}},cam,FLOOR);}
 
   drawFx(ctx,e,cam){
+    if(e.anchor)locateImpact(e,this.f[e.anchor.index]);
     const reduced=document.body.classList.contains('reduced-fx');
     if(e.type==='dust'){if(!reduced)drawDust(ctx,e,cam,FLOOR);return;}
     if(e.type==='block'){drawGuard(ctx,e,cam,FLOOR);return;}

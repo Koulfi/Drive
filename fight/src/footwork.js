@@ -607,9 +607,13 @@ export function drawFootwork(g,frame,ch,o,pose){
  }
  motion.casting=o.move?.type==='proj';
  drawGuard(g,rig,centre,torso,motion,scale);
- if(o.move?.trail||o.move?.type){
-  const pt=o.move.type?(motion.foot||motion.fist):o.move.limb?.startsWith('f')?motion.foot:motion.fist;
-  if(pt)o.contact={x:(pt.x+frame.offset)*ratio*.5,y:(pt.y-h)*ratio*.5};
+ if(o.move&&attacking){
+  const kick=o.move.limb?.startsWith('f')||['clk','chk'].includes(o.move.pose?.[1]);
+  const pt=o.move.type?(motion.foot||motion.fist):kick?motion.foot:motion.fist;
+  if(pt){
+   const toeReach=kick&&!o.move.type?4.6*ch.scale:0;
+   o.contact={x:(pt.x+frame.offset)*ratio*.5+toeReach,y:(pt.y-h)*ratio*.5};
+  }
  }
  g.restore();return true;
 }

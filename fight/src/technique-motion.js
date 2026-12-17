@@ -150,7 +150,9 @@ function personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder){
   const axe=style.feet==='axe'&&hard;
   const coil=pulse(f,0,.49*s,.49*s,s+.5);
   const chop=axe?pulse(f,.2*s,.79*s,.79*s,s+1.6):0;
-  const height=hard?0:.35,drive=p.extension;
+  // Straight high kicks aim at the upper guard. Keep the low version
+  // level with the ribs and the descending axe kick above the guard.
+  const height=hard?Math.min(0,-.47-thigh):.35,drive=p.extension;
   const returnBeat=pulse(f,end-1,end+m.r*.32,end+m.r*.43,end+m.r*.86);
   const rotate=pulse(f,.05*s,.8*s,end-.5,end+m.r*.79);
   // Thigh drives first. A heel kick retracts heel first while a round

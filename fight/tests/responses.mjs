@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {CHARS} from '../src/chars.js';
-import {Match} from '../src/game.js';
+import {Match,locateImpact} from '../src/game.js';
 import {NORMALS} from '../src/data.js';
 import {styleFor} from '../src/styles.js';
 import {demonstration} from '../src/dojo.js';
@@ -13,6 +13,13 @@ globalThis.document={createElement:()=>({getContext:()=>({})})};
 const finite=v=>Object.values(v).every(x=>typeof x==='string'||Number.isFinite(x));
 const close=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' / '+b);
 const unique=Array.from({length:5},()=>new Set());
+for(const facing of [1,-1]){
+ const e={anchor:{cx:500+48*facing,cy:62,tick:9}};
+ const fighter={time:9,x:500,y:0,facing,state:'attack',contact:{x:46,y:-52}};
+ locateImpact(e,fighter);close(e.y,52);close(e.x,500+46*facing);
+ fighter.time++;fighter.contact.y=-26;
+ locateImpact(e,fighter);close(e.y,52);
+}
 const leg={upper:21,lower:18,sole:[{x:6,y:6},{x:-6,y:6}]};
 const hip={x:7,y:51},mid={x:20,y:66},foot={x:21,y:84};
 const options={stage:{},audio:{play(){}},onEnd(){}};
