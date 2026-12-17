@@ -142,7 +142,7 @@ export function makeRig(frame,id,strike,rear){
    }
    g.clip();
   }
-  g.drawImage(i>=0?legArt:c,0,0);
+  g.drawImage(legArt,0,0);
   if(i>=0){
    const tile=g.getImageData(0,0,copy.width,copy.height);
    keepBody(tile);g.putImageData(tile,0,0);
@@ -443,6 +443,9 @@ export function drawFootwork(g,frame,ch,o,pose){
   motion.sink=mix(motion.sink,bed,fall.pelvis)+fall.sink;
   motion.dx=motion.dx*(1-fall.weight)+fall.dx;
   motion.lean=motion.lean*(1-fall.weight)+fall.lean;
+  // The asymmetrical cape shifts the standing frame's centre away from
+  // Nova's spine. Roll her shoulders the remaining distance to the ground.
+  if(rig.cape)motion.lean-=.29*fall.pelvis*(1-fall.plant);
   motion.near=motion.near*(1-fall.weight)+fall.near;
   motion.shoulder+=fall.shoulder*(1-fall.foot);motion.wrist+=fall.wrist*(1-fall.foot);
  }
@@ -454,7 +457,19 @@ export function drawFootwork(g,frame,ch,o,pose){
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
  const ratio=2*ch.scale*scale;
  g.save();g.scale(ratio,ratio);g.translate(frame.offset,-h);
- if(rig.cape)paint(g,rig.cape,centre,torso,lean*(fall?.94:.54)+.063*weight*Math.sin(phase*tau-.8)+.018*Math.sin(t*.09));
+ if(rig.cape){
+  const pitch=lean*(fall?.94:.54)+.063*weight*Math.sin(phase*tau-.8)+.018*Math.sin(t*.09);
+  if(fall){
+   const ground=h+Math.max(0,o.height||0)/(ch.scale*scale);
+   // Cloth reaching the floor folds back under the body. Project only
+   // the part of the hem beyond the contact line into this shallow fold.
+   g.beginPath();g.rect(-2*w,-2*h,5*w,ground+2*h);g.clip();
+   g.save();g.translate(0,ground);g.transform(1,0,-.52,-.19,0,0);
+   g.translate(0,-ground);
+   paint(g,rig.cape,centre,torso,pitch);g.restore();
+  }
+  paint(g,rig.cape,centre,torso,pitch);
+ }
  // Crossing the camera plane changes which leg occludes the other.
  const order=spin&&depth<0?[1,0]:null;
  for(let layer=0;layer<legs.length;layer++){

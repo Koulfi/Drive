@@ -42,6 +42,11 @@ try{
      if(pixels[i]>96)opaque++;
      if(first&&Math.abs(pixels[i]-first[i])>50)changed++;
     }
+    if(ch.id==='nova'&&['down','ko','getup'].includes(state)){
+     for(let i=170*130*4+3;i<pixels.length;i+=4){
+      if(pixels[i]>80)throw Error('Cape sous le sol '+state+' '+frame);
+     }
+    }
     if(!ok||opaque<430)throw Error('Silhouette absente '+ch.id+' '+state+' '+frame);
     first??=pixels;reactions++;
    }
