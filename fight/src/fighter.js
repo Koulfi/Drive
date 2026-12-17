@@ -40,7 +40,7 @@ export class Fighter {
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
-      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,poseVy:0,prevPoseVy:0,
+      hidden: false, grabbed: false, grip:null,throwExit:null,riposteT:0,replyPending:false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,poseVy:0,prevPoseVy:0,
       low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
       sequence:0,queuedFinish:null,guardBlend:0,prevGuardBlend:0,stepIn:0,
@@ -56,14 +56,16 @@ export class Fighter {
   // Snapshot joint targets only at transitions, never a bitmap of the fighter.
   sampleMotion(frame,height=this.y,age=this.time-this.tailStart) {
     return techniqueAt({state:this.state,move:this.move,frame,phase:this.phase,strong:this.strong,style:this.style,sequence:this.sequence,
-      height,vy:this.vy,link:this.link,tail:this.tail,tailAge:age});
+      height,vy:this.vy,grabbed:this.grabbed,link:this.link,tail:this.tail,tailAge:age});
   }
   releaseMotion(frame,height=this.y){
     this.tail=this.sampleMotion(frame,height);
     this.tailStart=this.time;
   }
   set(state, blend = 5) {
-    if(state==='hit'||state==='airhit'||state==='blockstun'){
+    if(!FREE[state]){this.riposteT=0;this.replyPending=false;}
+    if(state==='hit'||state==='airhit'||state==='blockstun'||state==='held'){
+      this.throwExit=null;
       this.queuedJump=null;
       this.queuedSpecial=null;
       if(this.state==='attack'&&state!=='airhit')this.releaseMotion(this.f);
@@ -129,7 +131,7 @@ export class Fighter {
       return this.start(sp, strong, game);
     }
     if (!air && !cancel && (cmd ? cmd.throw : k === 'b' && this.lastRel !== 0) && opp.throwable && Math.abs(opp.x - this.x) < THROW.range * ch.scale * BOX + 6)
-      return this.start(THROW, 1, game);
+      return this.start({...THROW,reverse:cmd?!!cmd.reverse:this.lastRel<0}, 1, game);
     if (easy || (cmd && (cmd.sp || cmd.throw))) return false;
     if(cancel&&!air&&!inp.down&&this.canLink(opp)){
       const routes=this.style.combos;
@@ -159,7 +161,8 @@ export class Fighter {
     this.link=this.sampleMotion(this.f-1,this.y,this.time-this.tailStart-1);
     const opener=NORMALS[this.style.combos[0].keys[0]];
     this.sequence=sequence||(this.state!=='attack'&&m===opener?1:0);
-    this.stepIn=sequence===2?5:sequence===3?8:0;
+    this.stepIn=m.step||(sequence===2?5:sequence===3?8:0);
+    this.riposteT=0;this.replyPending=false;
     const finish=this.queuedFinish;
     this.queuedFinish=null;
     this.tail=null;
@@ -174,7 +177,7 @@ export class Fighter {
     }else if(sequence===2&&finish)this.btn={k:finish,t:m.s+4};
     this.crouching = !!m.crouch;
     this.armor = m.armor ? 1 : 0;
-    if (m.type) game.callout(this, m);
+    if (m.type||m.reply) game.callout(this, m);
     // Match the consonant to the wind-up, and the strongest vowel to contact.
     this.voiceAt=m.fury?0:Math.max(0,m.s-(m.type?6:4));
     this.cue=m.fury?'fury':m.type?'special':m.sfx==='h'?'strike':'effort';
@@ -197,6 +200,7 @@ export class Fighter {
       this.queuedJump={x:Number(!!inp.right)-Number(!!inp.left),t:7};
     }
     for(const k of ['a','b','c','d'])if(pressed(k)){
+      if(this.riposteT&&k==='a'&&!inp.c&&!inp.sp&&!inp.dodge)this.replyPending=true;
       const routes=this.style.combos;
       if(this.sequence===1&&this.btn?.k===routes[0].keys[1]&&!inp.down&&
         (this.btn.k===k||!pressed(this.btn.k)) && routes.some(c=>c.keys[2]===k)){
@@ -270,6 +274,15 @@ export class Fighter {
     if (this.invul > 0) this.invul--;
     if (this.turn > 0) this.turn--;
     if (this.comboT > 0 && --this.comboT === 0) this.combo = 0;
+    if(this.grip){
+      // Both clocks advance, but the paired trajectory owns position and
+      // velocity. A new heavy punch can still break an ordinary hold.
+      this.bufferInput(inp);
+      this.btn=null;this.dodgeT=this.fub=this.spb=0;this.spDir=null;
+      if(this.dodgeCooldown>0)this.dodgeCooldown--;
+      if(this.throwTechT>0)this.throwTechT--;
+      return;
+    }
     const ch = this.ch;
     if (this.free && !this.airborne) {
       const nf = opp.x >= this.x ? 1 : -1;
@@ -293,7 +306,13 @@ export class Fighter {
     this.holdBack = rel < 0 || !!inp.guard; this.holdDown = !!inp.down;
     this.guardAge=this.holdBack?(this.wasGuard?this.guardAge+1:0):99;this.wasGuard=this.holdBack;
 
-    if(!this.evade(game))switch (this.state) {
+    const answer=this.riposteT&&this.replyPending&&!this.chord&&!this.dodgeT&&
+      (this.free||this.state==='blockstun');
+    if(this.riposteT>0)this.riposteT--;
+    if(answer){
+      this.kvx=0;this.stun=0;
+      this.start(this.style.grapple.counter,1,game);
+    }else if(!this.evade(game))switch (this.state) {
       case 'idle': case 'walk': case 'crouch':
         this.crouching = false;
         if (this.tryAttack(opp, game)) break;
@@ -420,7 +439,7 @@ export class Fighter {
     const buffered=this.btn||this.spb>0||this.fub>0;
     const routeLink=this.canLink(opp)&&this.btn&&!this.inp.down&&
       this.style.combos.some(c=>c.keys[this.sequence]===this.btn.k);
-    if((routeLink||kickLink||m.cancel||furyLink)&&this.confirm&&!this.airborne&&buffered&&this.tryAttack(opp,game,true))return;
+    if((routeLink||kickLink||m.cancel||furyLink)&&(!m.reply||this.confirmHit)&&this.confirm&&!this.airborne&&buffered&&this.tryAttack(opp,game,true))return;
     if(f===this.voiceAt&&this.phase!==2)game.vocal?.(this,this.cue);
     if (this.phase === 2) { if (--this.landT <= 0) this.endAttack(); return; }
     switch (m.type) {
@@ -429,7 +448,6 @@ export class Fighter {
         break;
       case 'grab':
         if (f >= m.s + m.a + (this.grabbed ? m.r : m.r - 8)) this.endAttack();
-        if (this.grabbed && m.quake && f === m.s + 12) { game.shake(10); game.sfx('thud'); }
         break;
       case 'buff':
         if(f===m.s){if(m.heal)this.hp=Math.min(this.ch.hp,this.hp+m.heal);if(m.invul)this.invul=m.invul;game.burst(this.x,50,this.ch.fx,1);}
@@ -531,13 +549,13 @@ export class Fighter {
   }
 
   hurtbox() {
-    if (this.hidden || this.state === 'down' || this.state === 'ko' || this.state === 'getup') return null;
+    if (this.grip || this.hidden || this.state === 'down' || this.state === 'ko' || this.state === 'getup') return null;
     const s = this.ch.scale * BOX, w = 10 * s * this.ch.build.bulk;
     if (this.airborne) return [this.x - w, this.y + 8 * s, this.x + w, this.y + 68 * s];
     return [this.x - w, 0, this.x + w, (this.crouching ? 56 : 78) * s];
   }
 
-  get throwable() { return !this.airborne && !this.hidden && (this.invul <= 0 || this.state==='roll') && (this.free || this.state === 'attack' || this.state === 'dash' || this.state==='roll') && this.state !== 'prejump'; }
+  get throwable() { return !this.grip && !this.airborne && !this.hidden && (this.invul <= 0 || this.state==='roll') && (this.free || this.state === 'attack' || this.state === 'dash' || this.state==='roll') && this.state !== 'prejump'; }
   get canBlock() { return !this.airborne && (this.free || this.state === 'blockstun'); }
 
   // ---------- Animation (continue, 60 images par seconde) ----------
@@ -581,6 +599,7 @@ export class Fighter {
         if (f <= 3) return X(base, hp, out(f / 3) * 1.14);
         return this.stun < 9 ? L(hp, base, io(1 - this.stun / 9)) : X(base, hp, 1 + 0.14 * Math.max(0, 1 - (f - 3) / 5));
       }
+      case 'held': return P.hitC;
       case 'airhit': return { ...P.airhit, rot: this.tumble };
       case 'down': case 'ko': return P.lying;
       case 'getup': return f < 8 ? L(P.lying, P.kip, io(f / 8)) : f < 15 ? L(P.kip, P.getup, io((f - 8) / 7)) : L(P.getup, P.stance, io((f - 15) / 6));
@@ -667,7 +686,7 @@ export class Fighter {
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
     const interp=(a,b)=>a+(b-a)*alpha;
     const options = {
-      style:this.style,sequence:this.sequence,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
+      style:this.style,sequence:this.sequence,grip:this.grip,grabbed:this.grabbed,throwExit:this.throwExit,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
       low:io(interp(this.prevLow,this.low)),tail:this.tail,tailAge:this.time-this.tailStart-1+alpha,
       hardHit:this.hardHit,impactDir:this.impactDir,flightTicks:this.flightTicks,
       fallEntry:this.fallEntry,carryAir:this.carryAir,bounced:this.bounced,

@@ -7,6 +7,11 @@ export class CPU {
     const lv = this.level, react = [0.3, 0.55, 0.85][lv], aggr = [0.4, 0.6, 0.8][lv];
     const d = Math.abs(opp.x - me.x), toward = opp.x > me.x ? 'right' : 'left', away = opp.x > me.x ? 'left' : 'right';
     const R = Math.random;
+    if(me.state==='held'){
+      if(me.f===2&&!game.frozen&&R()<[.04,.12,.23][lv])o.b=true;
+      this.plan=null;this.route=null;return o;
+    }
+    if(me.riposteT===9&&!game.frozen&&R()<react){o.a=true;this.plan=null;return o;}
     const sp = (...tags) => { const l = me.ch.specials.filter((s) => tags.includes(s.ai) && !s.air && (!s.cost||s.cost<=me.meter) && (!s.heal||me.hp<me.ch.hp*.6)); return l[(R() * l.length) | 0] || null; };
     const sup = () => (R() < 0.5 ? me.ch.super : me.ch.super2);
 
@@ -86,7 +91,7 @@ export class CPU {
       else if (r < 0.24) go([], 2, 'a');
       else if (r < 0.44) go(['down'], 3, 'c');
       else if (r < 0.58) go([], 2, 'b');
-      else if (r < 0.68 && d < 40) go([], 2, null, { k: 'b', throw: true });
+      else if (r < 0.68 && d < 40) go([], 2, null, { k: 'b', throw: true, reverse:R()<.38 });
       else if (r < 0.78) go(['down'], 3, 'd');
       else if (r < 0.8) go([], 2, null, { k: 'a', sp: sp('aa') });
       else if (r < 0.88) go([], 2, null, { k: 'b', sp: sp('close', 'grab', 'escape', 'tele') || sp('aa') });

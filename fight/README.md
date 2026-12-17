@@ -95,13 +95,17 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 - **Esquive**. Au sol, utilisez Maj gauche ou U + J pour J1, le + du pavé numérique ou O + L pour J2, Select sur manette ou le bouton tactile. Maintenez la direction arrière pour reculer. Chaque manche commence avec au moins 20 POW, le prix d’une esquive. La protection contre les frappes commence dès la première image et dure 0,25 seconde. Les projections restent efficaces. La recharge dure 0,7 seconde.
 - **Déplacements**. Marche accélérée de 12 % en avant et en arrière, courses plus rapides et portée horizontale des sauts légèrement augmentée. L’élan accompagne les transitions entre les appuis, le saut et les techniques spéciales.
 - **Garde parfaite** : reculer moins de cinq images avant l’impact. Évite les dégâts résiduels, réduit la durée de garde et rend 6 POW.
-- **Dégagement** : poing fort dans les six images précédant une projection simple. Les projections spéciales ne se dégagent pas.
+- **Prise avant et projection arrière**. Au contact, maintenez avant ou arrière et appuyez sur poing fort (I pour J1, P pour J2, P+ sur mobile). La projection arrière inverse les positions, même dos au mur. Chacun des 32 personnages a son rythme de saisie, sa hauteur de levée et ses trajectoires de projection.
+- **Dégagement**. Appuyez une fois sur poing fort juste avant le contact ou pendant les quatre premiers temps de simulation de la saisie ordinaire. Maintenir le bouton ne suffit pas. Les quatre prises spéciales restent garanties une fois la saisie réussie.
+- **Contre**. Après une garde parfaite contre une frappe rapprochée au sol, appuyez sur poing léger (U pour J1, O pour J2, P sur mobile) pendant la pause d’impact ou dans les 11 images suivantes. Chaque combattant riposte avec un coup personnel. Sur une touche réussie, enchaînez avec Spécial.
 - **Enchaînements** : léger vers lourd sur contact, puis spécial ; certaines techniques confirmées peuvent être annulées en furie. Un coup dans le vide n’ouvre pas d’enchaînement. Les spéciaux lancés dans le vide ne donnent plus d’énergie gratuite.
 - **Réactivité** : les appuis brefs pendant les pauses d’impact restent en mémoire. L’entraînement affiche les dégâts du dernier enchaînement. L’ordinateur peut esquiver, punir une récupération et utiliser les soins lorsqu’ils sont utiles.
 
 ## Enchaînements
 
 Le **Dojo** du menu présente les 32 combattants dans leur arène. Sélectionnez un nom pour voir sa garde, sa marche et son recul. Les boutons **Saut** et **Esquive** montrent le déplacement avant puis arrière. Le menu **Gestes, spéciaux et furies** présente les réactions aux frappes hautes et basses, la garde, la chute suivie du relevé, la victoire et les coups de poing et de pied. Il propose aussi les six techniques et les deux furies du personnage et affiche la commande à reproduire. En changeant de combattant, le Dojo conserve le geste sélectionné. Les deux boutons de combinaison montrent les frappes à vitesse normale ou au ralenti. **S’entraîner** ouvre directement la rencontre avec ce combattant.
+
+Dans **Prises et contres**, comparez les quatre démonstrations de chaque combattant en conservant la même action au changement de personnage. Le partenaire reçoit de véritables commandes de combat. Au sol, le bassin, les épaules, les mains et les talons se posent à des instants différents. Les appuis se resserrent au relevé, tandis que le corps se relâche après un K.-O.
 
 Chaque combattant possède deux séries personnelles à trois frappes. Les deux premiers appuis sont communs aux deux séries d’un même personnage. La dernière touche choisit une finition du poing ou du pied. Pour Akio, essayez U → U → I ou U → U → K. Sur l’écran tactile, ces commandes correspondent à P → P → P+ et P → P → K+. Relâchez la direction et appuyez une fois par coup. Les deux premières frappes doivent toucher un adversaire debout. L’entraînement affiche la progression en haut de l’écran.
 
@@ -121,6 +125,7 @@ La marche, les appuis bas, les frappes et la garde utilisent les mêmes articula
 - `node --experimental-default-type=module tests/chains.mjs` vérifie les transitions et les enchaînements en match pour les 32 combattants.
 
 - `node --experimental-default-type=module tests/responsiveness.mjs` contrôle les appuis très brefs, les pauses d’impact, les directions d’esquive, la recharge, les vitesses de marche et les transitions en plein saut.
+- `node --experimental-default-type=module tests/grappling.mjs` vérifie les prises dans les deux sens et près des murs, les contres, le dégagement, le relais, les appuis au sol et les 128 démonstrations du Dojo correspondantes.
 - `node --experimental-default-type=module tests/soundtrack.mjs` vérifie les 487 prises pour les 224 combinaisons de combattant et de réaction et les neuf thèmes aux deux intensités.
 
 - `node --experimental-default-type=module tests/cinema.mjs` contrôle les appuis, les arrêts au mur, les objets, les trajectoires et les trois tempos.

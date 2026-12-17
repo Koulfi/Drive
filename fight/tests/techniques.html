@@ -68,6 +68,7 @@ function advance(){
  tick++;
 }
 function subject(cam,alpha,fx){
+ if(study&&+action.value.slice(5)>=18)match.f[1].draw(g,cam,FLOOR,alpha);
  f.draw(g,cam,FLOOR,alpha);
  if(fx)drawTechnique(g,f,cam,FLOOR,tick+alpha,alpha);
  if(fx)for(const p of match.proj)match.drawProj(g,{...p,t:p.t+alpha,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*alpha,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*alpha},cam);
@@ -75,7 +76,8 @@ function subject(cam,alpha,fx){
 }
 function contactSheet(){
  reset();canvas.width=1600;canvas.height=1050;
- const airborne=chains[action.value]?.air||!study&&!chains[action.value]&&(!move||move.air||move.type==='rise');
+ const paired=study&&+action.value.slice(5)>=18;
+ const airborne=paired||chains[action.value]?.air||!study&&!chains[action.value]&&(!move||move.air||move.type==='rise');
  const span=chains[action.value]?limit-5:move?.spin?move.s+move.dur[1]+move.r:limit-9;
  for(let i=0;i<20;i++){
   const time=span*i/19;
@@ -86,7 +88,7 @@ function contactSheet(){
   g.fillStyle='#d2dceb';g.font='14px monospace';g.fillText(time.toFixed(1),15,248);
   const scale=airborne?1.12:2.08;
   g.translate(move?.type==='proj'?94:156,226-FLOOR*scale);g.scale(scale,scale);
-  subject(f.x,time-tick+1,effects);
+  subject(paired?(f.x+match.f[1].x)/2:f.x,time-tick+1,effects);
   g.restore();
  }
 }
@@ -97,7 +99,7 @@ function begin(){
 }
 function choose(){
  move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
- limit=action.value.startsWith('study')?[151,122,148,106,108][Number(action.value.slice(5))-13]:chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
+ limit=action.value.startsWith('study')?[151,122,148,106,108,120,122,75,64][Number(action.value.slice(5))-13]:chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
  begin();
 }
 async function load(){
@@ -114,7 +116,7 @@ async function load(){
  for(const [key,c] of Object.entries(chains))action.add(new Option(c.label,key));
  [...ch.specials,ch.super,ch.super2].forEach((m,i)=>action.add(new Option((i>5?'Furie · ':'')+m.name,String(i))));
  action.value=previous&&Array.from(action.options).some(o=>o.value===previous)?previous:ch.id==='akio'?'1':'0';
- await matchArt([ch.id],stage.id);if(request===job)choose();
+ await matchArt([ch.id,CHARS[ch===CHARS[1]?0:1].id],stage.id);if(request===job)choose();
 }
 function render(now){
  requestAnimationFrame(render);if(!ready||frames)return;

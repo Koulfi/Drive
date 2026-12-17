@@ -1,3 +1,4 @@
+import { graspPose } from './grappling.js';
 import { normalKind, strikeAt } from './guard.js';
 import { rushDistance } from './mobility.js';
 
@@ -104,6 +105,19 @@ function connect(p,from,f,s,repeatKick=false){
   const retain=(1-release)*(1-enter*(tip?.14:.45));
   p[key]=a*retain+p[key]*enter*(Math.abs(a)<.008?1:1-retain);
  }
+ // Retract on a lower arc than the strike. Pass the weight through the
+ // support leg before the next arm or knee reaches full extension.
+ if(f>0&&f<duration){
+  const returnArm=(from.punch+from.inside)*pulse(f,0,.32*duration,.32*duration,.88*duration);
+  const foldLeg=from.extension*pulse(f,0,.43*duration,.43*duration,duration);
+  const transfer=pulse(f,0,.53*duration,.53*duration,duration);
+  p.arc+=2.8*returnArm;p.hook+=.22*returnArm;
+  p.slide-=.84*returnArm;p.guard-=.12*returnArm;
+  p.fold+=.18*foldLeg;p.ankle+=.11*foldLeg;
+  p.sink+=.77*returnArm+1.12*foldLeg;
+  p.lean+=.036*foldLeg-.028*returnArm;
+  p.dx+=transfer*(.86*from.drive-.72*from.swivel);
+ }
  return p;
 }
 // Hook angle, fist arc, contact direction, torso rotation.
@@ -203,6 +217,14 @@ function normal(m,f,kind,link,style,sequence){
    p.sink=-9*hip;p.lean-=.14*shoulder;
    p.aim=-1.05*shoulder;
   }else p.aim=.22*shoulder;
+ }
+ if(m.reply){
+  const shift=pulse(f,0,m.s,m.s+1,m.s+m.a+m.r);
+  p.advance=m.step*shift;
+  p.dx-=1.4*p.load;p.lean-=.14*p.load;
+  p.guard-=.29*p.load;p.wrist-=.29*p.load;
+  if(knee){p.thigh+=m.angle*hip;p.shin+=m.angle*shoulder;}
+  else{p.aim+=m.angle*shoulder;p.cross+=.26*hip;}
  }
  return connect(p,link,f,m.s,knee);
 }
@@ -323,6 +345,7 @@ function specialMotion(p,o,f,duration,load){
 export function techniqueAt(o){
  const m=o.move,f=Math.max(0,(o.frame??0)+(o.alpha??0));
  if(o.state!=='attack'||!m||o.phase===2)return residual(o.tail,o.tailAge);
+ if(m.throw)return connect(graspPose(neutral(),o,f),o.link,f,m.s);
  const kind=normalKind(m);
  if(kind)return normal(m,f,kind,o.link,o.style,o.sequence);
  if(!m.type&&!m.air)return null;
@@ -406,13 +429,6 @@ export function techniqueAt(o){
    p.extension=drive;p.down=dive?.78:.38;p.brace=.78*drive;p.guard=.28*drive;
   }else{p.punch=drive;p.aim=.66;p.drive=.56*drive;}
   p.lean=(dive?.19:.09)*drive;
- }else if(m.type==='grab'){
-  const catchHand=pulse(f,0,s,s+2,s+11);
-  const lift=pulse(age,0,6,6,13),drop=pulse(age,7,12,12,m.r-7);
-  p.punch=catchHand*.85;p.aim=-.5*lift;
-  p.sink=4*catchHand-4*lift+8*drop;p.drive=catchHand*.84;
-  p.lean=-.18*lift+.23*drop;p.guard=-.53*lift+.44*drop;
-  p.shoulder=-.5*lift+.45*drop;p.wrist=-.6*lift;
  }else if(m.type==='buff'||m.type==='tele'){
   const hold=ramp(f,0,s)*(1-ramp(age,m.gone||Math.min(7,m.r*.36),(m.gone||0)+m.r));
   p.sink=(m.heal?-2:6)*hold;p.lean=hold*(m.heal?-.075:.11);

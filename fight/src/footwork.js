@@ -1,3 +1,4 @@
+import {carriedAt,holdAt} from './grappling.js';
 import {guardAt,keepBody,splitGuard} from './guard.js';
 import {flightAt,techniqueAt} from './technique-motion.js';
 import {styleFor} from './styles.js';
@@ -190,6 +191,15 @@ function elbowAt(x,y,upper,lower){
  return {lift:axis+bend(upper,lower),reach:axis-bend(lower,upper)};
 }
 
+// In the clinch, resolve each hand towards a separate landmark in the
+// receiver's frame. Blend the goal before solving the elbow, so the sleeve
+// keeps its length when the two fighters differ in size.
+function reachTarget(x,y,sleeve,cuff,shoulder,target,near,scale){
+ if(!target)return elbowAt(x,y,sleeve,cuff);
+ const dx=Math.max(2/scale,target.x-shoulder.x+(near?0:4/scale));
+ const dy=target.y-shoulder.y+(near?4:-5)/scale;
+ return elbowAt(mix(x,dx,target.w),mix(y,dy,target.w),sleeve,cuff);
+}
 export function armAt(arms,motion,scale){
  const {shoulder,far,hand,armLength,foreLength}=arms;
  const u=clamp(motion.punch||0),a=angle(shoulder,far),b=angle(far,hand);
@@ -204,7 +214,7 @@ export function armAt(arms,motion,scale){
  const arc=sweep*(.38+.86*(motion.cross||0)+2.85*fold+(motion.arc||0))/scale;
  const x=mix(base*Math.cos(a)+glove*Math.cos(b),armLength*Math.cos(reachA)+foreLength*Math.cos(reachB),u);
  const y=mix(base*Math.sin(a)+glove*Math.sin(b),armLength*Math.sin(reachA)+foreLength*Math.sin(reachB),u)+arc;
- const joint=elbowAt(x,y,sleeve,cuff);
+ const joint=reachTarget(x,y,sleeve,cuff,shoulder,motion.grasp,false,scale);
  const relax=(1-u)**2;
  return {
   lift:joint.lift+relax*motion.shoulder,reach:joint.reach+relax*motion.wrist,
@@ -223,7 +233,7 @@ export function nearArmAt(arms,motion,scale){
  const x=mix(elbow.x-shoulder.x+cuff*Math.cos(base),armLength*Math.cos(aim+.14+.51*hook)+cuff*Math.cos(aim-.11-.46*hook),u);
  const y=mix(elbow.y-shoulder.y+cuff*Math.sin(base),armLength*Math.sin(aim+.14+.51*hook)+cuff*Math.sin(aim-.11-.46*hook),u)
   +4*u*(1-u)*((motion.arc||0)*.6+1.6*(motion.recoil||0))/scale;
- const joint=elbowAt(x,y,sleeve,cuff);
+ const joint=reachTarget(x,y,sleeve,cuff,shoulder,motion.grasp,true,scale);
  const lift=mix(a,joint.lift,clamp(u*8));
  const reach=joint.reach+motion.near*(1-u)**2;
  const mid=endpoint(shoulder,lift,sleeve);
@@ -251,8 +261,8 @@ function drawGuard(g,rig,centre,torso,motion,scale){
   if(motion.fall){
    const r=motion.fall;
    const resting=rig.horse?.5:r.rest;
-   lift=mix(lift,mix(.61+.43*r.trail-.34*r.curl,1.58+.18*r.fold,resting),r.foot);
-   reach=mix(reach,mix(-.6+r.fold-1.09*r.curl,1.51-.22*r.trail,resting),r.foot);
+   lift=mix(lift,mix(.61+.43*r.trail-.34*r.curl,r.upper,resting),r.foot);
+   reach=mix(reach,mix(-.6+r.fold-1.09*r.curl,r.fore,resting),r.foot);
   }
   // The shoulder blade slides over the ribs before the elbow opens.
   const shift=motion.slide/scale;
@@ -331,11 +341,11 @@ export function fallenLeg(leg,r,pivot,mid,foot,toe,h,scale,horse,i){
  const reach=upper+lower;
  const floor=h-(horse?4.7:5.8)/scale;
  const spread=horse?(front?1:-1):1;
- const extent=horse?.46+.23*fold:front?.71-.38*fold:.99-.15*fold;
+ const extent=horse?.46+.23*fold-.07*r.release:front?r.knee:r.heel;
  const loose=fold*(1-r.plant)+r.tuck*(leading?.28:.5);
  const offset=horse?(front?.82:1.04):1;
  const x=pivot.x+spread*reach*Math.max(.2,extent-.32*r.tuck)*offset;
- const y=floor-(r.curl*(7+16*loose)+r.bounce*6+r.fling*(leading?21:15))/scale;
+ const y=floor-(r.curl*(7+16*loose)+r.bounce*6+r.heelKick*(front?1.3:3.3)+r.fling*(leading?21:15))/scale;
  // The back heel may pass under the hip only after it has left the
  // floor. Otherwise the two-bone solution changes sides within one frame.
  const clearance=ease(clamp((floor-pivot.y)*scale/26));
@@ -354,7 +364,7 @@ export function fallenLeg(leg,r,pivot,mid,foot,toe,h,scale,horse,i){
  knee.y=Math.min(knee.y,h-3/scale);
  const ankle=endpoint(knee,shin,mix(length(mid,foot),lower,w));
  ankle.y=Math.min(ankle.y,floor+(1-w)*4/scale);
- return {mid:knee,foot:ankle,toe:mix(toe,(horse?-.27:-1.12+.6*fold)*(1-r.plant)-.32*r.curl,w)};
+ return {mid:knee,foot:ankle,toe:mix(toe,(horse?-.27:-1.12+.6*fold+(front?.44:-.18)*r.release)*(1-r.plant)-.32*r.curl+.23*r.heelKick,w)};
 }
 export function drawFootwork(g,frame,ch,o,pose){
  const attacking=o.state==='attack';
@@ -367,6 +377,8 @@ export function drawFootwork(g,frame,ch,o,pose){
  const air=flightAt(o.style?o:{...o,style});
  const age=(o.frame||0)+(o.alpha||0);
  const fall=['airhit','ko','down','getup'].includes(o.state)?fallAt(style.response,o):null;
+ const carried=o.state==='held'&&o.grip?carriedAt(o.grip,age,false):
+  o.state==='airhit'&&o.throwExit&&age<11?carriedAt(o.throwExit,age,true):null;
  const salute=o.state==='win'?victoryAt(style.response,age):null;
  if(fall&&o.carryAir&&o.state==='airhit'){
   const factor=1-ease(clamp(age/7));
@@ -411,6 +423,11 @@ export function drawFootwork(g,frame,ch,o,pose){
   for(const k of ['dx','sink','lean','near','shoulder','wrist','twistStep'])motion[k]+=recoil[k]*receive;
   stagger=recoil.plant*receive;
  }
+ if(o.move?.reply&&age<o.move.s){
+  const guard=recoilAt(style.response,{...o,state:'blockstun',stun:5});
+  const keep=1-ease(clamp(age/o.move.s));
+  for(const k of ['dx','sink','lean','near','shoulder','wrist','twistStep'])motion[k]+=guard[k]*keep;
+ }
  const spin=move?.spin||0,turn=move?.turn||0,across=Math.cos(turn),depth=Math.sin(turn);
  motion.dx+=(move?.dx||0)+air.direction*air.air*1.1;
  motion.sink+=air.compress+(move?.sink||0);
@@ -438,7 +455,7 @@ export function drawFootwork(g,frame,ch,o,pose){
  if(fall){
   motion.fall=fall;
   // Lower the hip towards the contact plane, not the sprite's bounding box.
-  const clearance=horse?12:ch.id==='bront'?15:10.1;
+  const clearance=horse?11:ch.id==='bront'?14:9.5;
   const bed=(h-legs[0].hip.y)*scale-clearance;
   motion.sink=mix(motion.sink,bed,fall.pelvis)+fall.sink;
   motion.dx=motion.dx*(1-fall.weight)+fall.dx;
@@ -449,12 +466,26 @@ export function drawFootwork(g,frame,ch,o,pose){
   motion.near=motion.near*(1-fall.weight)+fall.near;
   motion.shoulder+=fall.shoulder*(1-fall.foot);motion.wrist+=fall.wrist*(1-fall.foot);
  }
+ if(carried){
+  for(const k of ['lean','sink','dx','near','shoulder','wrist'])motion[k]=mix(motion[k],carried[k],carried.w);
+  motion.profile-=.13*carried.w*carried.curl;
+ }
  if(move?.swivel&&!horse){
   motion.dx-=4.3*move.swivel;
   motion.sink+=1.24*move.swivel;
  }
  const {dx,sink,lean}=motion;
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
+ if(attacking&&o.grip){
+  const plan=o.grip,progress=clamp((age-o.move.s)/plan.duration);
+  const q=holdAt(plan,progress),unit=ch.scale*scale;
+  const span=Math.abs(mix(plan.startGap,q.span,q.catchUp));
+  const x=(span-5)/unit-frame.offset-torso.x;
+  const y=h-(q.height+(plan.low?43:53)*plan.targetScale)/unit-torso.y;
+  const c=Math.cos(lean),s=Math.sin(lean);
+  motion.grasp={x:centre.x+(x*c+y*s)/motion.profile,y:centre.y+y*c-x*s,
+   w:ease(clamp(progress*4))*(1-ease(clamp((progress-.72)/.28)))};
+ }
  const ratio=2*ch.scale*scale;
  g.save();g.scale(ratio,ratio);g.translate(frame.offset,-h);
  if(rig.cape){
@@ -590,6 +621,16 @@ export function drawFootwork(g,frame,ch,o,pose){
   if(fall){
    const limb=fallenLeg(leg,fall,pivot,mid,foot,toe,h,scale,horse,i);
    mid=limb.mid;foot=limb.foot;toe=limb.toe;
+  }
+  if(carried?.leg){
+   // Fold the leading knee first while the other heel trails the arc.
+   const u=carried.leg,front=horse?i>=2:i===1;
+   const arc=carried.curl*(front?1.36:.73),kick=carried.cast;
+   const target=horse?(front?.64:2.41):1.55-(arc+(front?.51:.23)*kick)*(1-.66*carried.turn);
+   const shin=horse?(front?1.97:1.28):1.68+(front?.84:.43)*carried.curl-.62*kick;
+   const a=mix(angle(pivot,mid),target,u),b=mix(angle(mid,foot),shin,u);
+   const upperLen=mix(length(pivot,mid),upper,u),lowerLen=mix(length(mid,foot),lower,u);
+   mid=endpoint(pivot,a,upperLen);foot=endpoint(mid,b,lowerLen);toe-=u*(front?.68:.28);
   }
   if(fwd&&move?.chamber)motion.foot=foot;
   const shinAngle=angle(knee,ankle),thighAngle=angle(hip,knee);

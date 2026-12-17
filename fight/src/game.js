@@ -1,3 +1,4 @@
+import {holdPlan,holdAt} from './grappling.js';
 import { paperImpact } from './signatures.js';
 import { drawSpell, drawTechnique, thermalImpact } from './spells.js';
 import { drawImpact, drawDust, drawGuard } from './vfx.js';
@@ -37,7 +38,7 @@ export class Match {
   newRound() {
     this.f[0].reset(this.width / 2 - 60, 1); this.f[1].reset(this.width / 2 + 60, -1);
     for(const f of this.f)f.meter=Math.max(20,f.meter);
-    this.proj = []; this.fx = []; this.calls = [null, null];
+    this.clinch=null;this.proj = []; this.fx = []; this.calls = [null, null];
     this.camX = (this.width - this.viewW) / 2;
     this.prevCamX=this.camX;
     this.phase = 'intro'; this.phaseT = 0; this.timer = this.roundTime * 60;
@@ -86,11 +87,11 @@ export class Match {
       } else this.step(NONE,NONE);
     }
     if (this.phase === 'fight') {
-      if (!this.training) this.timer--;
+      if (!this.training&&this.timer>0) this.timer--;
       this.step(in1, in2);
       if (this.training) { for (const f of this.f) { f.meter = 100; if (f.hp < f.ch.hp && (f.free || f.state === 'ko') && !f.airborne) { f.hp = f.redHp = f.ch.hp; if (f.state === 'ko') f.reset(f.x, f.facing); } } }
       else if (a.hp <= 0 || b.hp <= 0) this.endRound(a.hp <= 0 && b.hp <= 0 ? null : a.hp > 0 ? a : b, 'K.O.');
-      else if (this.timer <= 0) {
+      else if (this.timer <= 0&&!this.clinch) {
         const ra = a.hp / a.ch.hp, rb = b.hp / b.ch.hp;
         this.endRound(ra === rb ? null : ra > rb ? a : b, 'TEMPS ECOULE');
       }
@@ -131,14 +132,16 @@ export class Match {
     this.frozen=this.hitstop>0;
     if (this.frozen) { this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);this.hitstop--; this.updateFx(); return; }
     const [a, b] = this.f;
+    const paired=!!this.clinch;
     a.update(in1, b, this); b.update(in2, a, this);
+    if(paired)this.advanceClinch();
 
     // At close range a forward evade can slip past the other fighter.
     // Restore separation as the feet come down, without pushing a wall of air.
     const wa = 11.5 * a.ch.scale * a.ch.build.bulk, wb = 11.5 * b.ch.scale * b.ch.build.bulk;
     const dx = b.x - a.x, min = wa + wb;
     const crossing=[a,b].some(f=>f.state==='roll'&&f.rollDir>0&&f.f<20);
-    if (!crossing && Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
+    if (!paired && !crossing && Math.abs(dx) < min && Math.abs(a.y - b.y) < 46 && a.state !== 'ko' && b.state !== 'ko' && !a.hidden && !b.hidden) {
       const push = (min - Math.abs(dx)) / 2, sgn = dx === 0 ? 1 : Math.sign(dx);
       a.x -= sgn * push; b.x += sgn * push;
     }
@@ -153,12 +156,9 @@ export class Match {
     for (const [att, def] of [[a, b], [b, a]]) {
       const m = att.move;
       if (att.state === 'attack' && m && m.throw && att.f === m.s && def.throwable && Math.abs(def.x - att.x) < m.range * att.ch.scale * 1.15 + 10) {
-        if(!m.type&&def.throwTechT>0){
-          for(const f of [att,def]){f.move=null;f.vx=0;f.set('idle',3);f.invul=12;f.throwTechT=0;f.btn=null;}
-          const d=att.x<def.x?1:-1;att.kvx=-d*3;def.kvx=d*3;this.calls[def.idx]={name:'DEGAGEMENT !',t:48};this.fx.push({type:'block',x:(att.x+def.x)/2,y:48,t:0,max:12});this.sfx('block');continue;
-        }
-        def.facing = -att.facing; att.grabbed = true;
-        this.hit(att, def, { ...m, kd: 1, lvl: 'throw' }, def.x, 50, false);
+        if(!m.type&&def.throwTechT>0)this.breakClinch(att,def);
+        else this.catchFighter(att,def,m);
+        break;
       }
     }
     // Coups (résolus simultanément : les échanges de coups sont possibles)
@@ -208,6 +208,54 @@ export class Match {
     this.updateFx();
   }
 
+  catchFighter(att,def,m){
+    const plan=holdPlan(att.style.grapple,m),dir=att.x<=def.x?1:-1;
+    plan.targetScale=def.ch.scale;plan.startGap=Math.abs(def.x-att.x);
+    this.clinch={att,def,m,plan,dir,start:att.x,gap:plan.startGap};
+    att.grabbed=true;att.facing=dir;def.facing=-dir;
+    def.set('held',3);def.move=null;def.armor=0;def.takeoff=false;
+    for(const f of [att,def]){
+      f.grip=plan;f.kvx=f.vx=f.vy=0;f.crouching=false;
+      f.btn=null;f.spDir=null;f.queuedSpecial=null;f.queuedJump=null;
+      f.dodgeT=f.spb=f.fub=f.tapT=f.throwTechT=0;
+      f.buf.length=0;
+    }
+    this.callout(att,plan);this.sfx('block');
+  }
+
+  breakClinch(att,def){
+    for(const f of [att,def]){
+      if(f.state==='attack')f.releaseMotion(f.f);
+      f.grip=null;f.move=null;f.grabbed=false;f.armor=0;
+      f.vx=f.vy=f.y=0;f.set('idle',3);f.invul=12;f.throwTechT=0;f.btn=null;
+    }
+    this.clinch=null;
+    const d=att.x<def.x?1:-1;att.kvx=-d*3;def.kvx=d*3;
+    this.calls[def.idx]={name:'DEGAGEMENT !',t:48};
+    this.fx.push({type:'block',x:(att.x+def.x)/2,y:48,t:0,max:12});this.sfx('block');
+  }
+
+  advanceClinch(){
+    const {att,def,m,dir,plan,start,gap}=this.clinch;
+    if(!m.type&&def.f<=4&&def.throwTechT>0)return this.breakClinch(att,def);
+    const q=holdAt(plan,def.f/plan.duration);
+    const x=start+dir*q.entry,other=x+dir*(gap+(q.span-gap)*q.catchUp);
+    // Translate the pair as a unit at either edge. Clamping each body
+    // independently would trap the defender inside the attacker.
+    const left=Math.max(14,this.camX+12),right=Math.min(this.width-14,this.camX+this.viewW-12);
+    const slide=Math.max(0,left-Math.min(x,other))+Math.min(0,right-Math.max(x,other));
+    att.x=x+slide;def.x=other+slide;def.y=q.height;
+    att.facing=dir*(q.span<0?-1:1);def.facing=-att.facing;
+    if(def.f===Math.floor(plan.duration*.44)){this.dust(att.x,0);this.sfx('whoosh');}
+    if(def.f<plan.duration)return;
+    att.grip=def.grip=this.clinch=null;
+    const h={...m,kd:1,lvl:'throw',launch:plan.launch};
+    this.hit(att,def,h,def.x,def.y+43*def.ch.scale,false,att.facing);
+    def.throwExit=plan;def.carryAir=false;
+    def.fallEntry=plan.low?.52:plan.wheel?.54:plan.high?.33:.44;
+    if(m.quake){this.shake(10);this.sfx('thud');}
+  }
+
   updateFx() { for (const e of this.fx) e.t++; this.fx = this.fx.filter((e) => e.t < e.max); }
 
   /** Applique un coup. Renvoie true s'il est bloqué. */
@@ -234,7 +282,12 @@ export class Match {
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
       att.gain(2); def.gain(1.5);
       this.fx.push({ type: 'block', x, y, anchor, t: 0, max: 10,perfect });
-      if(perfect){def.gain(6);this.calls[def.idx]={name:'GARDE PARFAITE',t:44};}
+      if(perfect){
+        def.gain(6);
+        const close=!isProj&&!att.airborne&&Math.abs(att.x-def.x)<=66;
+        if(close)def.riposteT=11;
+        this.calls[def.idx]={name:close?'GARDE PARFAITE · P':'GARDE PARFAITE',t:44};
+      }
       this.sfx('block'); this.hitstop = 2;
       return true;
     }
@@ -263,7 +316,7 @@ export class Match {
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
     this.fx.push({type:'impact',anchor,paper:att.ch.id==='maya'&&!!h.type,effect:h.effect,x,y,t:0,max:h.effect==='fire'?21:heavy?16:11,big:heavy,col:att.ch.fx});
-    if(h.signature)this.callout(att,h);
+    if(h.signature||h.reply)this.callout(att,h);
     else if(counter||punish)this.calls[att.idx]={name:counter?'CONTRE !':'PUNITION !',t:52};
     this.sfx(heavy ? 'hitH' : 'hitL');
     if(def.hp<=0||heavy||def.comboT===0)this.vocal(def,def.hp<=0?'ko':'hurt');
