@@ -44,6 +44,7 @@ export class Fighter {
       low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
       sequence:0,queuedFinish:null,guardBlend:0,prevGuardBlend:0,stepIn:0,
+      flightTicks:26,fallEntry:0,carryAir:false,impactDir:1,hardHit:false,
       queuedJump:null,landingPower:1,launchDir:0,prevLaunchDir:0,
     });
   }
@@ -66,7 +67,12 @@ export class Fighter {
       this.queuedJump=null;
       this.queuedSpecial=null;
       if(this.state==='attack'&&state!=='airhit')this.releaseMotion(this.f);
-      else if(state==='airhit')this.tail=null;
+      else if(state==='airhit'){
+        if(this.state==='attack')this.releaseMotion(this.f);
+        this.carryAir=this.airborne&&this.state!=='airhit';
+        this.fallEntry=this.state==='airhit'?Math.min(.76,this.f/this.flightTicks):0;
+        this.takeoff=false;
+      }
     }
     if(state!=='attack'){this.sequence=0;this.queuedFinish=null;this.stepIn=0;}
     this.state = state; this.f = 0; this.from = this.shown; this.blendN = blend; this.blendT = 0; }
@@ -663,6 +669,8 @@ export class Fighter {
     const options = {
       style:this.style,sequence:this.sequence,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
       low:io(interp(this.prevLow,this.low)),tail:this.tail,tailAge:this.time-this.tailStart-1+alpha,
+      hardHit:this.hardHit,impactDir:this.impactDir,flightTicks:this.flightTicks,
+      fallEntry:this.fallEntry,carryAir:this.carryAir,bounced:this.bounced,
       hitPose:this.hitPose,stun:this.stun+1-alpha,impact:impactAt(this.contactBeat,clock),
       alpha, vy:interp(this.prevVy,this.vy), link:this.link, backward:this.walkBack,
       height:interp(this.prevY??this.y,this.y), takeoff:this.takeoff,
@@ -680,14 +688,16 @@ export class Fighter {
       mx:tick?cl((this.x-this.lastX)*this.facing):0, my:tick?-cl(this.y-this.lastY):0
     };
     this.lastX = this.x; this.lastY = this.y;
-    const shake = st==='hit' ? -.95*Math.sin(1.34*(this.f+alpha))*Math.max(0,1-(this.f+alpha)/6) : 0;
+    const shake=st==='hit'?-.42*this.impactDir*Math.sin(.82*(this.f+alpha))*Math.max(0,1-(this.f+alpha)/6):0;
     const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake, sy=floorY-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;
     // Keep a full silhouette: vertical-axis squashing looked like torn limbs on spins.
     const scaleX=this.facing;
     if (this.hidden) return;
     // A small cast shadow stays on the floor and fades with jump height.
-    const w=(19-Math.min(10,this.y*.1))*this.ch.scale*this.ch.build.bulk;
-    ctx.save();ctx.translate(sx,floorY+1);ctx.scale(1,.17);ctx.globalAlpha=.32*Math.max(0,1-this.y/160);
+    const grounded=st==='ko'||st==='down'?1:st==='getup'?1-smooth(5,18,this.f+alpha):
+      st==='airhit'?smooth(.46,1,(this.f-1+alpha)/this.flightTicks):0;
+    const w=(19+grounded*16-Math.min(10,options.height*.1))*this.ch.scale*this.ch.build.bulk;
+    ctx.save();ctx.translate(sx,floorY+1);ctx.scale(1,.17);ctx.globalAlpha=.32*Math.max(0,1-options.height/160);
     const shadow=ctx.createRadialGradient(0,0,0,0,0,w);shadow.addColorStop(0,'#000');shadow.addColorStop(1,'#0000');ctx.fillStyle=shadow;ctx.beginPath();ctx.arc(0,0,w,0,Math.PI*2);ctx.fill();ctx.restore();
     // Écrasement à la réception, étirement en l'air
     const sy2 = 1 + this.sq*.35;

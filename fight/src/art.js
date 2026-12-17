@@ -119,7 +119,7 @@ function prepare(image,columns) {
  }
  return {frames,removed};
 }
-const continuous=new Set(['idle','walk','dash','backdash','roll','prejump','jump','crouch','hit','blockstun']);
+const continuous=new Set(['idle','walk','dash','backdash','roll','prejump','jump','crouch','hit','blockstun','airhit','down','ko','getup','win']);
 function poseFor(sheet,o){
  if(o.state==='atlas')return [o.poseIndex,o.poseIndex,0];
  if(!o.state||continuous.has(o.state))return [0,0,0];

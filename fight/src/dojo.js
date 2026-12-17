@@ -6,8 +6,16 @@ import {previewInput} from './combinations.js';
 const techniques=ch=>[...ch.specials,ch.super,ch.super2];
 const directions={n:'',f:'right',b:'left',d:'down',u:'up',air:''};
 const labels={n:'Spécial',f:'Avant + Spécial',b:'Arrière + Spécial',d:'Bas + Spécial',u:'Haut + Spécial',air:'En saut + Spécial'};
+export const studies=[
+ ['Impacts et garde','Poing, frappe au corps, puis coup bloqué.'],
+ ['Chute et relevé','Après un balayage, observe la reprise des appuis.'],
+ ['Victoire',''],
+ ['Coups de poing','Poing léger, poing fort, puis uppercut accroupi.'],
+ ['Coups de pied','Pied léger, pied fort, puis balayage.']
+];
 function instruction(ch,mode){
  const style=styleFor(ch);
+ if(mode>=13)return studies[mode-13][1]||style.response.title;
  if(mode===0)return style.title+' · Maintiens arrière pour te protéger.';
  if(mode===3)return style.motion.jumpName+' · Haut + avant ou arrière.';
  if(mode===4)return style.motion.dodgeName+' · Esquive, ou arrière + Esquive. 20 POW.';
@@ -70,9 +78,59 @@ function showcase(ch,partner,stage,mode){
  };
 }
 
+// The partner uses normal attacks so defense, stun, knockdown and wake-up
+// have exactly their match timings. Solo studies leave the entire arc visible.
+function study(ch,partner,stage,mode){
+ const solo=mode>=15,width=solo?232:276,scale=1040/width;
+ const match=new Match({chars:[ch,partner],stage,audio:{play(){}},onEnd(){},viewWidth:width});
+ const [p,q]=match.f;
+ const end=[154,123,150,106,108][mode-13];
+ function reset(){
+  match.newRound();match.phase='fight';match.t=0;
+  p.x=p.prevX=solo?594:580;q.x=q.prevX=p.x+(solo?95:41);
+  q.hidden=solo;
+ }
+ reset();
+ return {
+  match,
+  advance(){
+   const t=match.t,keys={},other={};
+   if(mode===13){
+    if(t===10||t===105)other.a=true;
+    if(t===55)other.c=true;
+    if(t>=97&&t<129)keys.guard=true;
+    if(q.x-p.x>42&&q.free&&t<104)other.left=true;
+   }else if(mode===14){
+    if(t===13){other.down=true;other.d=true;}
+   }else if(mode===15){
+    if(t===10)p.set('win',8);
+   }else{
+    const leg=mode===17;
+    if(t===8)keys[leg?'c':'a']=true;
+    if(t===32||t===69)keys[leg?'d':'b']=true;
+    if(t===69)keys.down=true;
+   }
+   match.update(keys,other);
+   if(solo)match.camX=match.prevCamX=600-width/2;
+   if(match.t>=end)reset();
+  },
+  status(){
+   if(mode===15)return p.style.response.title;
+   if(mode===14)return ({airhit:'Projection',down:'Au sol',getup:'Relevé'})[p.state]||'Garde';
+   if(mode===13)return p.state==='blockstun'?'Coup bloqué':p.state==='hit'?p.hitPose==='hitHi'?'Impact haut':'Impact au corps':'Garde';
+   return (mode===17?['Pied léger','Pied fort','Balayage']:['Poing léger','Poing fort','Uppercut'])[match.t<30?0:match.t<65?1:2];
+  },
+  draw(g,alpha){
+   g.setTransform(scale,0,0,scale,0,600-211*scale);
+   match.draw(g,alpha,false);
+   return 0;
+  }
+ };
+}
 // Use the same buttons, contact checks, camera units and pose renderer as a
 // real match. One partner is enough for all demonstrations, even on mobile.
 export function demonstration(ch,partner,stage,mode){
+ if(mode>=13)return study(ch,partner,stage,mode);
  if(mode>=3)return showcase(ch,partner,stage,mode);
  const match=new Match({chars:[ch,partner],stage,audio:{play(){}},onEnd(){},viewWidth:260});
  const [p,q]=match.f,walking=mode===0;
@@ -136,7 +194,7 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
   for(const t of tokens)t.classList.remove('lit');
   tokens=buttons[mode]?.querySelectorAll('b')||[];
-  special.selectedIndex=mode>=5?mode-4:0;
+  special.value=mode>=5?String(mode):'';
   special.classList.toggle('active',mode>=5);
   el('instruction').textContent=instruction(ch,mode);
  }
@@ -161,10 +219,15 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
   index=cast.selectedIndex=(i+characters.length)%characters.length;
   const ch=characters[index],style=styleFor(ch),partner=characters[index===1?0:1];
   el('count').textContent=String(index+1).padStart(2,'0')+' / '+characters.length;
-  const title=new Option('Spéciaux et furies','');
+  const title=new Option('Gestes, spéciaux et furies','');
   title.disabled=true;
   special.replaceChildren(title);
-  techniques(ch).forEach((m,k)=>special.add(new Option((k>5?'Furie '+(k-5)+' · ':'')+m.name,String(k+5))));
+  const group=label=>{
+   const box=document.createElement('optgroup');box.label=label;special.append(box);return box;
+  };
+  const basics=group('Gestes de combat'),moves=group('Spéciaux et furies');
+  studies.forEach(([label],k)=>basics.append(new Option(label,String(k+13))));
+  techniques(ch).forEach((m,k)=>moves.append(new Option((k>5?'Furie '+(k-5)+' · ':'')+m.name,String(k+5))));
   special.disabled=true;
   style.combos.forEach(({name,keys},k)=>{
    const b=buttons[k+1];

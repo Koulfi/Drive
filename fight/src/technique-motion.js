@@ -8,7 +8,7 @@ const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const tau=2*Math.PI;
 const neutral=()=>({chamber:0,extension:0,high:0,punch:0,load:0,drive:0,brace:0,recoil:0,
  shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0,
- arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0,orbitLift:0});
+ arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0,orbitLift:0,slide:0,swivel:0,flex:0});
 
 // At f=0 the simulator has just accepted the command. Use that first display
 // interval as part of the wind-up, and still arrive exactly on the active tick.
@@ -27,7 +27,7 @@ export function impactAt(beat,clock){
  return {
   pressure:force*pulse(t,0,peak,peak,peak+4),
   follow:force*pulse(t,peak*.5,peak+1.6,peak+1.6,10),
-  absorb:ramp(t,0,peak),receiving:beat.receiving
+  absorb:ramp(t,0,peak),age:t,receiving:beat.receiving
  };
 }
 
@@ -133,13 +133,15 @@ function personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder){
    p.shoulder+=.24*opening;p.wrist-=.29*opening;
    p.dx+=1.75*hip;
   }
+  p.slide=(.84+1.48*level)*shoulder-.82*p.load-.67*p.recoil;
+  if(sequence===2)p.slide=-.84*shoulder;
   p.hook=hook*level*shoulder;
   p.arc=arc*level*opening;
-  p.aim=aim*level*shoulder+.085*level*through;
+  p.aim=(aim-.096)*level*shoulder+.062*level*through+.095*p.recoil;
   p.cross+=rotation*level*opening;
   p.sink+=level*(through*(style.hands==='hammer'?3:1.2)-.82*opening);
   p.lean+=level*(.048*through-.067*p.load);
-  p.guard-=.17*level*through;
+  p.guard-=.17*level*through+.085*hip;
   p.dx+=level*(1.55*through-.68*p.load);
  }else{
   const [thigh,shin,ankle,fold,pivot]=feet[style.feet];
@@ -149,17 +151,23 @@ function personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder){
   const coil=pulse(f,0,.49*s,.49*s,s+.5);
   const chop=axe?pulse(f,.2*s,.79*s,.79*s,s+1.6):0;
   const height=hard?0:.35,drive=p.extension;
-  const lift=fold*coil;
-  p.thigh=(thigh+height-(-.19-.31*p.high+.11))*drive+lift*.48-.46*chop;
-  p.shin=(shin+height-(.16-.57*p.high))*drive-.62*chop;
-  p.ankle=(ankle+1.05)*drive+.15*coil-.12*chop;
-  p.fold=(style.feet==='round'?.48:.23)*(coil+.5*p.recoil);
+  const returnBeat=pulse(f,end-1,end+m.r*.32,end+m.r*.43,end+m.r*.86);
+  const rotate=pulse(f,.05*s,.8*s,end-.5,end+m.r*.79);
+  // Thigh drives first. A heel kick retracts heel first while a round
+  // kick follows through, the toes travelling on a slightly wider arc.
+  const whip=style.feet==='round'||style.feet==='blade';
+  p.flex=(-fold*.49*coil+.26*returnBeat)*p.chamber;
+  p.swivel=pivot*rotate;
+  p.thigh=(thigh+height+.08+.31*p.high)*drive-.37*chop;
+  p.shin=(shin+height-.16+.57*p.high)*drive-.47*chop;
+  p.ankle=(ankle+1.05)*drive-.14*coil-.08*chop;
+  p.fold=(whip?.43:.19)*(coil+.83*returnBeat);
   p.plant=pivot*opening;
-  p.dx+=-1.6*coil+1.35*through-.88*p.recoil;
-  p.sink+=1.72*coil-1.14*drive;
-  p.shoulder-=.46*p.plant;p.wrist+=.33*p.plant;
-  p.guard+=.45*p.plant-.32*p.recoil;
-  p.lean+=.095*coil-.084*p.plant+.085*p.recoil;
+  p.dx+=-2.46*coil+(whip?2.36:1.75)*through-1.37*returnBeat;
+  p.sink+=2.1*coil-1.35*drive+1.38*returnBeat;
+  p.shoulder-=.56*p.swivel;p.wrist+=.32*p.plant;
+  p.guard+=.55*p.plant-.38*returnBeat;
+  p.lean+=.074*coil-.107*p.swivel+.084*returnBeat;
  }
 }
 function normal(m,f,kind,link,style,sequence){
@@ -175,6 +183,7 @@ function normal(m,f,kind,link,style,sequence){
  p.shoulder=force*(.31*p.load-.17*hip+.08*p.recoil);
  p.wrist=force*(-.29*p.load+.16*p.recoil);
  if(!knee){
+  p.slide=hip*1.6-.81*p.load-1.08*p.recoil;
   p.cross=(hard?1:.36)*pulse(f,.07*m.s,m.s-.45,m.s+.4,m.s+m.a+m.r*.64);
   p.guard-=.14*p.cross;
   p.lean+=.036*p.cross-.027*p.recoil;
@@ -185,6 +194,8 @@ function normal(m,f,kind,link,style,sequence){
  if(m.crouch){
   if(knee){
    p.down=.61*hip;p.sink=(hard?4:2)*hip;p.high=0;
+   p.swivel=hip*(hard?.79:.46);p.thigh=.28*p.extension;p.shin=-.24*p.extension;
+   p.flex=-.28*p.load+.19*p.recoil;p.ankle=.22*p.extension;
    p.lean+=.095*hip;p.dx+=2.1*hip;
   }else if(hard){
    p.sink=-9*hip;p.lean-=.14*shoulder;

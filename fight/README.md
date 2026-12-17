@@ -101,7 +101,7 @@ Le terrain défile avec la caméra. L'ombre reste au sol et s'estompe pendant le
 
 ## Enchaînements
 
-Le **Dojo** du menu présente les 32 combattants dans leur arène. Sélectionnez un nom pour voir sa garde, sa marche et son recul. Les boutons **Saut** et **Esquive** montrent le déplacement avant puis arrière. Le menu **Spéciaux et furies** propose les six techniques et les deux furies du personnage et affiche la commande à reproduire. En changeant de combattant, le Dojo conserve le geste sélectionné. Les deux boutons de combinaison montrent les frappes à vitesse normale ou au ralenti. **S’entraîner** ouvre directement la rencontre avec ce combattant.
+Le **Dojo** du menu présente les 32 combattants dans leur arène. Sélectionnez un nom pour voir sa garde, sa marche et son recul. Les boutons **Saut** et **Esquive** montrent le déplacement avant puis arrière. Le menu **Gestes, spéciaux et furies** présente les réactions aux frappes hautes et basses, la garde, la chute suivie du relevé, la victoire et les coups de poing et de pied. Il propose aussi les six techniques et les deux furies du personnage et affiche la commande à reproduire. En changeant de combattant, le Dojo conserve le geste sélectionné. Les deux boutons de combinaison montrent les frappes à vitesse normale ou au ralenti. **S’entraîner** ouvre directement la rencontre avec ce combattant.
 
 Chaque combattant possède deux séries personnelles à trois frappes. Les deux premiers appuis sont communs aux deux séries d’un même personnage. La dernière touche choisit une finition du poing ou du pied. Pour Akio, essayez U → U → I ou U → U → K. Sur l’écran tactile, ces commandes correspondent à P → P → P+ et P → P → K+. Relâchez la direction et appuyez une fois par coup. Les deux premières frappes doivent toucher un adversaire debout. L’entraînement affiche la progression en haut de l’écran.
 
@@ -115,6 +115,7 @@ La marche, les appuis bas, les frappes et la garde utilisent les mêmes articula
 
 - [Le banc d’essai vocal](tests/voices.html) charge chaque voix et mesure le signal produit par le navigateur.
 - `node --experimental-default-type=module tests/flow.mjs` contrôle les trajectoires des bras et les pauses d’impact.
+- `node --experimental-default-type=module tests/responses.mjs` compare les réactions des 32 combattants, vérifie les K.-O. des deux côtés et suit les trajectoires des bras et des jambes.
 - `node --experimental-default-type=module tests/mobility.mjs` vérifie les trajectoires, la protection de l’esquive, les sauts anticipés, les deux puissances des spéciaux et les 320 démonstrations de mobilité et de techniques.
 - `node --experimental-default-type=module tests/styles.mjs` reproduit les 64 séries des deux côtés, à plusieurs distances et cadences, avec défense, sans contact et avec des doubles appuis rapides.
 - `node --experimental-default-type=module tests/chains.mjs` vérifie les transitions et les enchaînements en match pour les 32 combattants.

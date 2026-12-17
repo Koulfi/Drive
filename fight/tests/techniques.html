@@ -15,6 +15,7 @@ canvas{display:block;width:100%;margin:auto}footer{text-align:center;color:#b0bb
 <button id="frames" aria-pressed="false">Décomposer</button><button id="effects" aria-pressed="true">Effets</button>
 </header><canvas width="1440" height="760"></canvas><footer id="status">Chargement…</footer></main>
 <script type="module">
+import {demonstration,studies} from '../src/dojo.js';
 import {CHARS} from '../src/chars.js';
 import {styleFor} from '../src/styles.js';
 import {matchArt,loadArt} from '../src/art.js';
@@ -23,10 +24,15 @@ import {makeStages} from '../src/stages.js';
 import {drawTechnique} from '../src/spells.js';
 const $=id=>document.getElementById(id),who=$('who'),action=$('action'),out=$('status'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
 const stages=makeStages(),audio={play(){}},base=['temple','temple','rooftop','rooftop','temple','docks','rooftop','docks'];
-let ch,stage,move,match,f,frames=false,effects=true,rate=.5,tick=0,limit=60,last=0,acc=0,job=0,ready=false;
+let ch,stage,move,match,f,study,frames=false,effects=true,rate=.5,tick=0,limit=60,last=0,acc=0,job=0,ready=false;
 for(const c of CHARS)who.add(new Option(c.name,c.id));
 who.value='akio';
 function reset(){
+ study=null;
+ if(action.value.startsWith('study')){
+  study=demonstration(ch,CHARS[ch===CHARS[1]?0:1],stage,Number(action.value.slice(5)));
+  match=study.match;f=match.f[0];tick=0;return;
+ }
  match=new Match({chars:[ch,CHARS[1]],stage,audio,onEnd(){},viewWidth:480});
  f=match.f[0];match.f[1].hidden=true;match.f[1].x=f.x+206;
  match.phase='fight';match.training=true;f.meter=100;tick=0;
@@ -44,6 +50,7 @@ const chains={
  sequence:{label:'Direct → pied haut → spécial',length:60,inputs:{2:{a:true},6:{d:true},16:{sp:true}}},
 };
 function advance(){
+ if(study){study.advance();tick++;return;}
  const chain=chains[action.value];
  if(chain){
   // The target is hidden in this solo view. Simulate a confirmed contact
@@ -68,7 +75,7 @@ function subject(cam,alpha,fx){
 }
 function contactSheet(){
  reset();canvas.width=1600;canvas.height=1050;
- const airborne=chains[action.value]?.air||!chains[action.value]&&(!move||move.air||move.type==='rise');
+ const airborne=chains[action.value]?.air||!study&&!chains[action.value]&&(!move||move.air||move.type==='rise');
  const span=chains[action.value]?limit-5:move?.spin?move.s+move.dur[1]+move.r:limit-9;
  for(let i=0;i<20;i++){
   const time=span*i/19;
@@ -90,7 +97,7 @@ function begin(){
 }
 function choose(){
  move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
- limit=chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
+ limit=action.value.startsWith('study')?[151,122,148,106,108][Number(action.value.slice(5))-13]:chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
  begin();
 }
 async function load(){
@@ -98,6 +105,7 @@ async function load(){
  stage=stages.find(s=>s.id===(ch.homeStage||base[who.selectedIndex]))||stages[0];
  const previous=action.value;
  action.replaceChildren(new Option('Saut avant','jump'),new Option('Saut arrière','back'));
+ studies.forEach(([label],i)=>action.add(new Option(label,'study'+(13+i))));
  for(const [i,c] of styleFor(ch).combos.entries()){
   chains['combo'+i]={label:'Combo · '+c.name,length:39,inputs:{
    2:{[c.keys[0]]:true},6:{[c.keys[1]]:true},11:{[c.keys[2]]:true}

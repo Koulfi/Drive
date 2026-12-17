@@ -59,8 +59,10 @@ export function normalKind(m){
 export function strikeAt(move,f,from=null){
  const kind=normalKind(move),kick=kind==='hk'||kind==='lk',heavy=kind==='hk'||kind==='hp';
  const s=move.s,release=s+move.a,end=release+move.r;
- const lift=ramp(f,0,s*.7)*(1-ramp(f,release+move.r*.25,end));
- const reach=ramp(f,s*(kick?.44:.26),s)*(1-ramp(f,release-.65,release+move.r*.62));
+ const lift=ramp(f,0,s*.61)*(1-ramp(f,release+move.r*.21,end));
+ // Accelerate into the active frame. The retraction starts with the
+ // forearm or heel while the upper arm or thigh is still loaded.
+ const reach=ramp(f,s*(kick?.36:.26),s)*(1-ramp(f,release-1.25,release+move.r*(kick?.49:.56)));
  const coil=ramp(f,0,s*.36)*(1-ramp(f,s*.36,s));
  const drive=ramp(f,s*.16,s+.5)*(1-ramp(f,release-1,end));
  const power=heavy?1:.74;
@@ -185,7 +187,21 @@ function straightArm(strike,scale,r,id){
   ctx.drawImage(c,-elbowX*s/scale,-elbowY*s/scale,w*s/scale,h*s/scale);
   return {copy,x0:(left+(front?0:half))/scale,y0:-thickness/scale};
  }
- return {upper:bone(false),fore:bone(true),armLength:half/scale,foreLength:(span-half)/scale};
+ const fore=bone(true),length=(span-half)/scale;
+ // Split along the wrist with overlapping rounded ends. The glove keeps
+ // the same size when the forearm turns towards the camera.
+ const wristAt=length*.64,cap=Math.min(2.1/scale,length*.14);
+ function section(hand){
+  const copy=document.createElement('canvas');
+  copy.width=fore.copy.width;copy.height=fore.copy.height;
+  const g=copy.getContext('2d'),x=wristAt-fore.x0;
+  g.beginPath();g.rect(hand?x:0,0,hand?copy.width-x:x,copy.height);
+  g.moveTo(x+cap,-fore.y0);g.arc(x,-fore.y0,cap,0,Math.PI*2);g.clip();
+  g.drawImage(fore.copy,0,0);
+  return {copy,x0:fore.x0,y0:fore.y0};
+ }
+ return {upper:bone(false),fore,armLength:half/scale,foreLength:length,
+  sleeve:section(false),glove:section(true),wristAt};
 }
 
 // A sleeve cut can leave isolated fringe pixels. Keep the connected trunk.

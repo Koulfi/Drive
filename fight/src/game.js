@@ -1,7 +1,7 @@
 import { paperImpact } from './signatures.js';
 import { drawSpell, drawTechnique, thermalImpact } from './spells.js';
 import { drawImpact, drawDust, drawGuard } from './vfx.js';
-import { Fighter } from './fighter.js';
+import { Fighter, GRAVITY } from './fighter.js';
 import { THROW } from './data.js';
 import { text, FIRE, ICE } from './font.js';
 import { keyboard,symbols } from './styles.js';
@@ -50,7 +50,13 @@ export class Match {
 
   // ---------- Simulation ----------
   update(in1, in2) {
-    this.t++;this.prevCamX=this.camX;for(const f of this.f){f.prevX=f.x;f.prevY=f.y;}
+    this.t++;
+    // During the KO slow motion keep the same two simulation samples for
+    // all three display ticks. Overwriting them repeatedly caused a stutter.
+    if(this.phase!=='ko'||this.phaseT>=50||(this.phaseT+1)%3===0){
+      this.prevCamX=this.camX;
+      for(const f of this.f){f.prevX=f.x;f.prevY=f.y;}
+    }
     if (this.superT > 0) {
       this.f[0].bufferInput(in1);this.f[1].bufferInput(in2);
       this.superT--;return;
@@ -203,6 +209,8 @@ export class Match {
     const dmgBase = (Array.isArray(h.dmg) ? h.dmg[att.strong] : h.dmg) * att.ch.power;
     const blocked=!!(def.canBlock && def.holdBack && guard && h.lvl !== 'throw');
     const beat={at:this.t,heavy,blocked};
+    def.hardHit=heavy;def.impactDir=-dir*def.facing;
+    def.hitPose=def.crouching?'hitC':h.lvl==='low'||y-def.y<46*def.ch.scale?'hitLo':'hitHi';
     def.contactBeat={...beat,receiving:true};
     if(!isProj && !(att.contactBeat?.at===this.t && att.contactBeat.receiving))
       att.contactBeat={...beat,receiving:false};
@@ -232,9 +240,12 @@ export class Match {
       const l = ko ? [2.8, 6.4] : h.launch || h.launchAir || [1.7, 4.8];
       def.set('airhit', 2); def.move = null; def.spinA = 0; def.hidden = false; def.vx = dir * l[0]; def.vy = l[1]; def.kvx = 0;
       def.tumble = 0; def.spinKO = l[1] >= 6.3; def.airF = 0;
-      def.y = Math.max(def.y, 0.01); def.juggle++; def.bounced = false; def.crouching = false;
+      def.y = Math.max(def.y, 0.01);
+      // Semi-implicit Euler: y(n) = y0 + n*v0 - g*n*(n+1)/2.
+      const rise=def.vy/GRAVITY-.5;
+      def.flightTicks=Math.max(1,Math.ceil(rise+Math.sqrt(rise*rise+2*def.y/GRAVITY)));
+      def.juggle++; def.bounced = false; def.crouching = false;
     } else {
-      def.hitPose = def.crouching ? 'hitC' : y > 46 ? 'hitHi' : 'hitLo';
       def.set('hit', 0); def.move = null; def.spinA = 0; def.hidden = false; def.stun = h.hs+(counter?2:0); def.kvx = dir * h.push; def.vx = 0;
       if (atWall && !isProj && !att.airborne) att.kvx = -dir * h.push;
     }
@@ -251,7 +262,9 @@ export class Match {
   // ---------- Rendu ----------
   draw(ctx, alpha=1, hud=true) {
     const sx = this.shakeT>0 ? Math.sin((this.t+alpha)*1.46)*(this.shakeT+1-alpha)*.32 : 0;
-    const blend=this.frozen||this.superT>0?1:alpha;
+    const slow=this.phase==='ko'&&this.phaseT<=50;
+    const blend=this.frozen||this.superT>0||slow&&this.phaseT<3?1:
+      slow?(this.phaseT%3+alpha)/3:alpha;
     const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
     this.stage.draw(ctx, cam, this.t+alpha, this.viewW);
     if (this.superT > 0) this.drawSuperBg(ctx, cam);

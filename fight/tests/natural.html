@@ -18,7 +18,7 @@ try{
  ok(CHARS[27].id==='skye'&&CHARS[27].homeStage==='stadium','Skye et son stade sont sélectionnables');
  const sample=document.createElement('canvas');sample.width=170;sample.height=140;
  const probe=sample.getContext('2d',{willReadFrequently:true});probe.translate(70,128);
- let exposures=0;
+ let exposures=0,reactions=0;
  for(const ch of CHARS){
   for(const move of [NORMALS.c,NORMALS.d,NORMALS.cc,NORMALS.cd,NORMALS.jc,...ch.specials.filter(m=>m.spin)]){
    const end=move.s+(move.a||move.dur?.[0]||0)+move.r;
@@ -27,6 +27,25 @@ try{
     if(!drawFighter(probe,ch,ch.mat,{state:'attack',move,crouching:!!move.crouch,frame}))throw Error(ch.id+' double exposition au temps '+frame);
     exposures++;
    }
+  }
+  // Check the real rig, not just numerical joint targets. Down, get-up and
+  // victory must each have a visible silhouette and moving intermediate poses.
+  for(const [state,times] of [['hit',[1,6]],['airhit',[5,15,24]],['down',[0,6]],
+      ['getup',[1,6,11,16,20]],['win',[1,12,25,48]],['ko',[2,13]]]){
+   let first,changed=0;
+   for(const frame of times){
+    probe.clearRect(-70,-128,170,140);
+    const ok=drawFighter(probe,ch,ch.mat,{state,frame,alpha:.4,time:frame,stun:8-frame,flightTicks:26,hardHit:true});
+    const pixels=probe.getImageData(0,0,170,140).data;
+    let opaque=0;
+    for(let i=3;i<pixels.length;i+=4){
+     if(pixels[i]>96)opaque++;
+     if(first&&Math.abs(pixels[i]-first[i])>50)changed++;
+    }
+    if(!ok||opaque<430)throw Error('Silhouette absente '+ch.id+' '+state+' '+frame);
+    first??=pixels;reactions++;
+   }
+   if(changed<12)throw Error('Réaction figée '+ch.id+' '+state);
   }
   const silhouette=phase=>{
    probe.clearRect(-70,-128,170,140);
@@ -38,6 +57,7 @@ try{
   for(let i=0;i<x.length;i+=4)if(Math.abs(x[i]-y[i])+Math.abs(x[i+3]-y[i+3])>30)difference++;
   if(difference<60)throw Error('Garde immobile '+ch.id);
  }
+ ok(reactions===576,'576 poses rendues pour les impacts, chutes, relevés, K.-O. et victoires');
  ok(exposures>5000,exposures+' images de coups de pied sans double exposition');
  ok(true,'Variation visible des gardes sur les 32 combattants');
  const stages=makeStages(),canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
