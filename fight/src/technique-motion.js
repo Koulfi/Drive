@@ -1,4 +1,5 @@
 import { normalKind, strikeAt } from './guard.js';
+import { rushDistance } from './mobility.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const mix=(a,b,u)=>a+(b-a)*u;
@@ -7,7 +8,7 @@ const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const tau=2*Math.PI;
 const neutral=()=>({chamber:0,extension:0,high:0,punch:0,load:0,drive:0,brace:0,recoil:0,
  shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0,
- arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0});
+ arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0,orbitLift:0});
 
 // At f=0 the simulator has just accepted the command. Use that first display
 // interval as part of the wind-up, and still arrive exactly on the active tick.
@@ -34,20 +35,31 @@ export function impactAt(beat,clock){
 // interpolated height, including when a jump becomes an aerial attack.
 export function flightAt(o){
  const frame=Math.max(0,(o.frame??0)+(o.alpha??0));
- const landing=o.landing??20,up=o.vy>0,z=Math.max(0,o.height??0);
- const jump=o.state==='jump'||(o.state==='attack'&&(o.move?.air||o.move?.type==='rise'));
+ const landing=o.landing??20,z=Math.max(0,o.height??0);
+ const profile=o.style?.motion;
+ const jump=o.state==='jump'||(o.state==='attack'&&(o.move?.air||o.move?.type==='rise'||o.move?.hop));
  const load=o.state==='prejump'?ramp(frame,0,2):o.state==='attack'&&o.entryLoad?
   o.entryLoad*(1-ramp(frame,0,Math.min(6,o.move.s))):jump&&o.vy>=0&&o.takeoff?1-ramp(z,0,17):0;
- const land=pulse(landing,0,2.4,2.4,10);
- const air=jump?ramp(z,0,up?38:45):0;
- const tuck=air*(.56+.44*(1-ramp(Math.abs(o.vy||0),.1,7)));
+ const mass=profile?.weight??1;
+ const land=pulse(landing,0,1.8+.6*mass,1.8+.6*mass,7+3*mass);
+ const jointSpeed=o.poseVy??o.vy??0;
+ const speed=Math.tanh(jointSpeed*.24);
+ const air=jump||landing<1?ramp(z,0,Math.min(42,(profile?.height||65)*.59)-3.5*speed):0;
+ const tuck=air*(.56+.44*(1-ramp(Math.abs(jointSpeed),.1,7)));
  const direction=o.airDirection||0;
+ const open=air*(1-speed*speed),sweep=air*speed;
+ // A rebound reuses the loaded knees instead of stacking two crouches.
+ const impulse=profile?.arms||0,settle=land*(o.landingPower??1)*(1-load);
+ const reach=open*(1-.38*Math.max(0,-direction));
  return {
-  air,tuck,load,land,direction,
-  compress:load*7.3+land*8.6,
-  pitch:.13*load+.16*land+air*(.083*direction+.065*Math.tanh((o.vy||0)*.26)),
-  guard:.21*load+.22*land-.29*air+.13*tuck,
-  sweep:air*Math.tanh((o.vy||0)*.24),
+  air,tuck,load,land,direction,sweep,reach,
+  compress:load*(4.7+2.6*mass)+settle*(5.4+3.2*mass),
+  pitch:.13*load+.16*settle+air*(.092*direction+.1*speed)-impulse*.12*open,
+  guard:.21*load+.22*settle-.29*air+.13*tuck+impulse*(.47*air+.39*open),
+  shoulder:-impulse*(.65*air+.26*open)+.12*sweep,
+  wrist:impulse*(.48*air-.22*sweep),
+  heel:profile?.heel??2.8,knee:profile?.knee??-.32,
+  shin:profile?.shin??2.19,trail:profile?.trail??1.14,
  };
 }
 
@@ -65,7 +77,7 @@ export function turnAt(m,age,duration){
 
 // A cancel is a transfer of the joint targets, never a crossfade of images.
 // Release the old limb over the wind-up, with time to fold before a repeat.
-function connect(p,from,f,s){
+function connect(p,from,f,s,repeatKick=false){
  if(!from)return p;
  const duration=Math.min(7,Math.max(1,s*.94));
  for(const key in p){
@@ -76,6 +88,12 @@ function connect(p,from,f,s){
   const tip=key==='punch'||key==='extension'||key==='inside';
   const wrist=key==='wrist'||key==='guard'||key==='chamber';
   const release=ramp(f,0,duration*(tip?.67:wrist?1:.82));
+  // Two kicks can share the loaded hip. Fold the shin but don't lower
+  // the knee to a standing pose between the two strikes.
+  if(key==='chamber'&&a>.1&&repeatKick){
+   p[key]=mix(a,p[key],ramp(f,.18*duration,duration));
+   continue;
+  }
   if((key==='aim'&&from.punch>.1)||(key==='down'&&from.extension>.1)){
    p[key]=mix(a,p[key],ramp(f,.33*duration,.92*duration));
    continue;
@@ -173,7 +191,7 @@ function normal(m,f,kind,link,style,sequence){
    p.aim=-1.05*shoulder;
   }else p.aim=.22*shoulder;
  }
- return connect(p,link,f,m.s);
+ return connect(p,link,f,m.s,knee);
 }
 export function residual(pose,age,duration=6){
  if(!pose||age>=duration)return null;
@@ -184,6 +202,110 @@ export function residual(pose,age,duration=6){
   p[key]=(pose[key]||0)*(1-ramp(age,0,span));
  }
  return p;
+}
+function specialMotion(p,o,f,duration,load){
+ const profile=o.style?.motion,m=o.move;
+ if(!profile||!m.type)return;
+ const {gesture,weight,arc,twist,upper,sweep}=profile;
+ const age=f-m.s,last=((m.shots||1)-1)*(m.interval||0);
+ const active=m.type==='proj'?last+1:m.type==='rise'?4:m.gone||duration||3;
+ const hold=pulse(f,0,m.s*.82,m.s+active,m.s+active+Math.max(4,m.r*.79));
+ const follow=pulse(age,-m.s*.39,1,1,Math.min(16,m.r+active));
+ const force=m.fury?1.18:1;
+ p.dx+=weight*(1.15*follow-1.6*load);
+ p.sink+=weight*(1.82*load+.92*follow);
+ p.lean+=twist*(.24*follow-.17*load);
+ p.shoulder+=twist*(.62*load-.41*follow);
+ p.guard+=.42*twist*hold-.19*weight*follow;
+ p.wrist-=.41*twist*load;
+ p.arc=arc*hold;
+ if(m.type==='proj'){
+  const fire=p.palm,prep=pulse(f,0,m.s*.65,m.s*.65,m.s+3);
+  const alternate=m.fury&&m.shots>1?(.5-.5*Math.cos(Math.PI*Math.max(0,age)/(m.interval||8))):0;
+  const gestureNow=m.ground&&m.effect==='earth'?'ground':m.effect==='shield'?'push':gesture;
+  p.cross+=fire*(.48+twist*.6);p.aim+=.28*upper*hold;
+  p.plant+=fire*(m.air?0:.46*weight);
+  if(gestureNow==='boot'){
+   p.chamber=pulse(f,.1*m.s,.76*m.s,m.s+last+3,m.s+m.r);
+   p.extension=fire;p.punch=0;p.brace=.9*fire;
+   p.thigh=-.14*fire;p.shin=-.24*fire;p.lean-=.21*fire;
+   p.guard+=.39*fire;p.shoulder-=.46*prep;
+  }else if(gestureNow==='lob'){
+   p.shoulder-=1.1*prep;p.wrist-=.72*prep;
+   p.punch+=.57*load*(1-fire);p.aim-=.99*prep;
+   p.lean-=.11*prep;p.inside=.38*prep;
+  }else if(gestureNow==='bow'){
+   p.guard-=.59*hold;p.inside=.53*prep;
+   p.shoulder-=.43*prep;p.punch+=.53*prep*(1-fire);p.lean-=.12*fire;
+  }else if(gestureNow==='circle'||gestureNow==='arc'){
+   p.shoulder-=.72*prep;p.wrist+=.78*prep;
+   p.aim+=.61*prep*Math.sign(arc);p.guard-=.73*prep;
+   p.punch+=.36*load*(1-fire);p.inside=(gestureNow==='arc'?.62:.35)*fire;
+   p.sink-=3.7*prep;
+  }else if(gestureNow==='ground'||gestureNow==='scoop'){
+   p.sink+=(gestureNow==='ground'?6.1:3.3)*fire;
+   p.aim+=gestureNow==='ground'?.48*fire:.66*prep-.16*fire;
+   p.lean+=.17*fire;p.guard+=.23*prep;p.inside=.41*fire;
+  }else if(gestureNow==='shout'){
+   p.punch*=.44;p.lean+=.13*fire;p.dx+=1.46*fire;
+   p.guard-=.68*hold;p.wrist+=.31*fire;p.shoulder-=.39*prep;
+  }else if(gestureNow==='flick'){
+   p.hook=.74*prep;p.shoulder+=.44*prep;p.wrist-=.79*prep;
+   p.guard+=.33*fire;p.aim-=.21*fire;
+  }else if(gestureNow==='beam'||gestureNow==='push'){
+   p.inside=fire*(gestureNow==='beam'?.87:.65);
+   p.lean+=.074*fire;p.sink+=1.44*fire;
+   p.guard+=.45*load;p.shoulder-=.47*load;
+  }
+  if(alternate&&gestureNow!=='boot'){
+   p.inside=mix(p.inside,fire,alternate);
+   p.punch*=1-.88*alternate;p.lean-=.07*alternate*fire;
+  }
+ }else if(m.spin){
+  p.orbitLift=sweep*p.spin;
+  p.lean-=.19*sweep*p.spin*Math.cos(p.turn);
+  p.guard+=p.spin*(.74*sweep+.29*Math.sin(p.turn)*weight);
+  p.sink+=p.spin*2.7*twist*Math.cos(2*p.turn);
+ }else if(m.type==='rush'){
+  p.steps=Math.abs(rushDistance(profile,m,age,duration));
+  const cycle=Math.PI*Math.max(0,age)/(m.every||7);
+  if(m.alt||m.fury){
+   // Switch hands on successive contacts, including Shen's palm flurry.
+   const other=(1-Math.cos(cycle))*.5;
+   if(p.punch){
+    p.inside=p.punch*other;p.punch*=1-other;
+    p.cross+=.44*hold*other;
+   }else p.fold+=hold*.38*other;
+  }
+  if(m.pose?.[1]==='slide'){
+   p.down+=sweep*.19*hold;p.lean+=twist*.3*hold;p.guard+=sweep*hold;
+  }else if(m.pose?.[1]==='knee'||m.pose?.[1]==='lk'){
+   p.thigh-=.33*weight*hold;p.fold+=.42*hold;p.lean-=.21*twist*hold;
+  }else if(m.pose?.[1]==='fly'){
+   p.punch=Math.max(p.punch,.86*hold);p.aim-=.34*hold;
+   p.guard+=.73*hold;p.sink-=4*hold;
+  }else if(gesture==='boot'||m.signature==='skate'||m.signature==='grind'){
+   p.lean+=.15*hold;p.sink+=7.5*hold;p.guard+=.58*hold;p.run*=.38;
+  }else{
+   p.aim+=.62*upper*hold;p.hook+=.67*weight*hold;
+   p.shoulder+=.53*sweep*hold;p.lean+=.18*twist*hold;
+   if(gesture==='elbow'){p.hook+=.59*hold;p.punch=Math.max(p.punch,.7*hold);}
+   if(gesture==='beam'){p.sink-=4*hold;p.guard+=.39*hold;}
+  }
+ }else if(m.type==='rise'){
+  const lift=Math.max(p.chamber,p.punch);
+  p.aim+=upper*lift;p.lean+=upper*.38*lift;
+  p.guard+=profile.arms*lift*.83;
+  if(p.chamber){p.thigh-=.41*lift;p.shin+=sweep*lift;p.ankle+=.35*lift;}
+  else{p.hook+=(.42+.4*twist)*lift;p.cross+=.59*lift;}
+ }else if(m.type==='dive'){
+  p.down+=sweep*.41*p.extension;p.lean+=twist*.39*p.brace;
+  p.thigh+=.31*p.chamber;p.guard+=profile.arms*.74*p.chamber;
+ }else{
+  p.guard+=.71*profile.arms*hold;p.lean-=.33*sweep*hold;
+  p.sink+=3*weight*hold;p.wrist+=.62*sweep*hold;
+  p.inside=(m.type==='grab'?.64*p.punch:.42*hold)*force;
+ }
 }
 export function techniqueAt(o){
  const m=o.move,f=Math.max(0,(o.frame??0)+(o.alpha??0));
@@ -199,7 +321,7 @@ export function techniqueAt(o){
  // Ease the limbs down during descent. Keep a little extension to absorb
  // into the first planted frames, especially on a fast descending kick.
  const landing=m.type==='rise'?ramp(age,2,6):1;
- const ground=airborne&&o.vy<=0?1-.73*landing*(1-ramp(o.height??60,0,44)):1;
+ const ground=airborne?1-.73*landing*ramp(-(o.vy||0),0,2.5)*(1-ramp(o.height??60,0,44)):1;
  if(m.type==='proj'){
   const last=((m.shots||1)-1)*(m.interval||0);
   let throwArm=0;
@@ -283,6 +405,7 @@ export function techniqueAt(o){
   p.sink=(m.heal?-2:6)*hold;p.lean=hold*(m.heal?-.075:.11);
   p.shoulder=-.35*hold;p.wrist=-.54*hold;p.guard=-.38*hold;
  }else return null;
+ specialMotion(p,o,f,duration,loading);
  if(ground!==1)for(const key in p)p[key]*=ground;
  return connect(p,o.link,f,s);
 }

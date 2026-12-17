@@ -4,6 +4,7 @@ import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
 import { NORMALS, THROW } from './data.js';
 import { styleFor } from './styles.js';
+import { dodgeTicks,dodgeTravel,rushDistance } from './mobility.js';
 import { finishMove } from './combinations.js';
 
 export const GRAVITY = 0.42;
@@ -39,10 +40,11 @@ export class Fighter {
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
-      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,
+      hidden: false, grabbed: false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,poseVy:0,prevPoseVy:0,
       low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
       sequence:0,queuedFinish:null,guardBlend:0,prevGuardBlend:0,stepIn:0,
+      queuedJump:null,landingPower:1,launchDir:0,prevLaunchDir:0,
     });
   }
 
@@ -61,6 +63,7 @@ export class Fighter {
   }
   set(state, blend = 5) {
     if(state==='hit'||state==='airhit'||state==='blockstun'){
+      this.queuedJump=null;
       this.queuedSpecial=null;
       if(this.state==='attack'&&state!=='airhit')this.releaseMotion(this.f);
       else if(state==='airhit')this.tail=null;
@@ -145,6 +148,7 @@ export class Fighter {
   }
 
   start(m, strong, game,sequence=0) {
+    this.queuedJump=null;
     this.entryLoad=this.state==='prejump'?smooth(0,2,this.f-1):0;
     this.link=this.sampleMotion(this.f-1,this.y,this.time-this.tailStart-1);
     const opener=NORMALS[this.style.combos[0].keys[0]];
@@ -158,7 +162,7 @@ export class Fighter {
     this.startPose = this.shown;
     this.move = m; this.strong = strong; this.state = 'attack'; this.f = 0; this.blendN = 0;
     this.hitId = -1; this.confirm = false; this.confirmHit = false; this.btn = null; this.spb = 0; this.fub = 0; this.phase = 0; this.spinA = 0; this.grabbed = false; this.airF = 0;
-    if (!this.airborne) {this.vx=0;this.takeoff=false;this.jumpHx=0;}
+    if (!this.airborne) {this.vx=0;this.takeoff=false;this.jumpHx=0;this.launchDir=0;}
     if(queued&&(m.cancel||m===NORMALS.d)&&m.sfx==='h'&&!m.type){
       this.spDir=queued.dir;this.spb=m.s+5;
     }else if(sequence===2&&finish)this.btn={k:finish,t:m.s+4};
@@ -179,6 +183,13 @@ export class Fighter {
   /** Inputs are sampled even during hitstop: a short tap must not be lost. */
   bufferInput(inp) {
     const pressed=k=>inp[k]&&(!this.prev[k]||inp.pressed?.includes(k));
+    // Keep an upward tap over the last five ticks of a sidestep or landing.
+    // Up + special remains an attack and never schedules a second jump.
+    if(pressed('up')&&!inp.sp&&(this.state==='roll'&&this.f>=dodgeTicks-5||
+       this.airborne&&this.vy<0&&this.y<-5*this.vy&&this.state!=='airhit'||
+       this.phase===2&&this.state==='attack'&&this.landT<=5)){
+      this.queuedJump={x:Number(!!inp.right)-Number(!!inp.left),t:7};
+    }
     for(const k of ['a','b','c','d'])if(pressed(k)){
       const routes=this.style.combos;
       if(this.sequence===1&&this.btn?.k===routes[0].keys[1]&&!inp.down&&
@@ -210,7 +221,7 @@ export class Fighter {
       this.chord=chord;
       if(chord){this.btn=null;this.queuedFinish=null;}
     }
-    this.prev={a:inp.a,b:inp.b,c:inp.c,d:inp.d,sp:inp.sp,fury:inp.fury,dodge:inp.dodge};
+    this.prev={a:inp.a,b:inp.b,c:inp.c,d:inp.d,sp:inp.sp,fury:inp.fury,dodge:inp.dodge,up:inp.up};
     this.prev.chord=chord;
   }
 
@@ -233,17 +244,21 @@ export class Fighter {
       return false;
     }
     this.meter-=20;this.dodgeCooldown=42;this.dodgeT=this.spb=this.fub=this.tapT=0;
+    if(this.state==='attack')this.releaseMotion(this.f-1);
+    this.queuedJump=null;
     this.btn=null;this.move=null;this.link=null;this.queuedSpecial=null;this.spDir=null;this.crouching=false;this.takeoff=false;
     this.chord=false;this.armor=0;this.tapDir=0;
     this.rollDir=this.dodgeDirection*this.facing<0?-1:1;
     this.vx=0;this.invul=Math.max(this.invul,15);this.set('roll',3);
-    game.callout(this,{name:'ESQUIVE'});game.sfx('evade');
+    game.callout(this,{name:this.style.motion.dodgeName});game.sfx('evade');
     return true;
   }
 
   // ---------- Mise à jour ----------
   update(inp, opp, game) {
-    this.prevVy=this.vy;this.landing=Math.min(20,this.landing+1);
+    this.prevVy=this.vy;this.prevPoseVy=this.poseVy;this.landing=Math.min(20,this.landing+1);
+    this.prevLaunchDir=this.launchDir;
+    if(this.queuedJump&&--this.queuedJump.t<0)this.queuedJump=null;
     this.inp = inp; this.prevWalkPh=this.walkPh;this.prevWalkBlend=this.walkBlend;this.prevWalkDirection=this.walkDirection;this.time++; this.f++;
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
@@ -277,14 +292,21 @@ export class Fighter {
         this.crouching = false;
         if (this.tryAttack(opp, game)) break;
         if (dash) { this.set(dash > 0 ? 'dash' : 'backdash', 3); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
-        if (inp.up) { this.set('prejump', 2); this.takeoff=true;this.jumpHx = hx; this.vx = 0; }
+        if (inp.up||this.queuedJump) {
+          this.set('prejump',2);this.takeoff=true;
+          this.jumpHx=inp.up?hx:this.queuedJump.x;this.queuedJump=null;
+          this.launchDir=this.jumpHx*this.facing;
+          // Carry a step into the plant only when the jump continues it.
+          this.vx=this.vx*this.jumpHx>0?this.vx*.83:0;
+        }
         else if (inp.down) { if (this.state !== 'crouch') this.set('crouch', 5); this.vx = 0; this.crouching = true; }
         else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx += (hx * ch.walk * 1.12 * (rel > 0 ? 1 : 0.78)-this.vx)*.53; }
         else { if (this.state !== 'idle') this.set('idle', 7); this.vx *= .5;if(Math.abs(this.vx)<.05)this.vx=0; }
         break;
       case 'prejump':
         if (this.spb > 0 && this.tryAttack(opp, game)) break;   // ↑ + Spécial
-        if (this.f >= 3) { this.set('jump', 3);game.sfx('jump');this.vy = ch.jump; this.vx = this.jumpHx * 2.08; this.y = 0.01; this.airAtk = false; this.airF = 0; this.jumpRel = this.jumpHx * this.facing; }
+        if(this.vx)this.vx+=(this.jumpHx*this.style.motion.speed-this.vx)*.37;
+        if (this.f >= 3) { this.set('jump', 3);game.sfx('jump');this.vy = ch.jump; this.vx = this.jumpHx * this.style.motion.speed; this.y = 0.01; this.airAtk = false; this.airF = 0; this.jumpRel = this.jumpHx * this.facing; }
         break;
       case 'jump':
         // Once the feet leave the floor only aerial moves are legal.
@@ -296,8 +318,8 @@ export class Fighter {
         if (this.f >= 12) { this.set('idle', 6); this.vx = 0; }
         break;
       case 'roll':
-        this.vx=this.facing*this.rollDir*3.4*Math.sin(Math.PI*Math.min(1,this.f/22));
-        if(this.f>=22){this.vx=0;this.set('idle',4);}
+        this.vx=this.facing*(dodgeTravel(this.style.motion,this.f,this.rollDir)-dodgeTravel(this.style.motion,this.f-1,this.rollDir));
+        if(this.f>=dodgeTicks)this.set('idle',4);
         break;
       case 'backdash':
         this.vx = -this.facing * 4.1 * (this.f < 11 ? 1 : 0.3);
@@ -320,14 +342,20 @@ export class Fighter {
       this.x+=this.facing*this.stepIn*(smooth(0,s,this.f)-smooth(0,s,this.f-1));
     }
     this.x += this.vx + this.kvx;
-    if(this.state==='roll')this.walkPh+=this.vx*this.facing/strideFor(this.ch);
+    if(this.state==='roll'||this.state==='prejump')this.walkPh+=this.vx*this.facing/strideFor(this.ch);
     this.kvx *= 0.84;
     if (Math.abs(this.kvx) < 0.05) this.kvx = 0;
     if (this.airborne) {
       this.airF++;
-      this.vy -= GRAVITY; this.y += this.vy;
-      if (this.y <= 0) this.land(game);
+      const naturalArc=this.takeoff&&(this.state==='jump'||this.state==='attack'&&this.move.air&&
+        (!this.move.type||this.move.type==='proj'&&this.f<this.move.s));
+      this.vy -= naturalArc?this.style.motion.gravity:GRAVITY; this.y += this.vy;
+      if (this.y <= (naturalArc?.01001:0)) this.land(game);
     }
+    // Limit only the visual reaction of the knees and shoulders. The hitbox
+    // and the projectile still change velocity on their exact active tick.
+    const recoil=this.state==='attack'&&this.move.air&&this.move.type&&this.airborne;
+    this.poseVy=recoil?this.poseVy+Math.max(-1.35,Math.min(1.35,this.vy-this.poseVy)):this.vy;
     // Pose affichée : fondu depuis la pose précédente pour qu'aucun mouvement ne saute
     const target = this.pose();
     const goal = this.blendT < this.blendN ? lerpPose(this.from, target, out(++this.blendT / this.blendN), ch) : target;
@@ -354,6 +382,7 @@ export class Fighter {
     this.takeoff=false;
     const absorb=this.state!=='airhit'&&this.move?.type!=='rush';
     this.landing=absorb?0:20;
+    this.landingPower=Math.min(1.23,Math.max(.66,Math.abs(this.vy)/7.5));
     if(absorb&&this.state==='attack')this.releaseMotion(this.f-1,this.prevY);
     if(absorb)game.sfx('land');
     this.y=0;this.vy=0;this.sq=absorb?0:-.09;
@@ -369,7 +398,10 @@ export class Fighter {
       this.phase = 2; this.landT = m.air && m.type === 'proj' ? 6 : m.r; this.vx = 0;
       if (m.hitOn === 'down') { game.shake(6); game.sfx('thud'); }
     } else {
-      this.vx = 0; this.move = null;
+      const direction=Number(!!this.inp.right)-Number(!!this.inp.left);
+      const walking=direction*this.vx>0&&this.state==='jump';
+      this.vx=walking?direction*Math.min(Math.abs(this.vx),this.ch.walk):0;
+      this.move=null;
       this.set('idle', 7); this.from = lerpPose(this.from, P.landing, 0.75, this.ch);
     }
   }
@@ -398,15 +430,36 @@ export class Fighter {
         if(f>=m.s+m.r)this.endAttack();
         break;
       case 'proj':
-        if (f >= m.s && (f-m.s)%(m.interval||7)===0 && (f-m.s)/(m.interval||7)<(m.shots||1)) { game.spawn(this, m, this.strong); if (m.air) { this.vx = -this.facing * 1.1; this.vy = 2.6; } }
+        if (f >= m.s && (f-m.s)%(m.interval||7)===0 && (f-m.s)/(m.interval||7)<(m.shots||1)) {
+          game.spawn(this, m, this.strong);
+          if (m.air) {
+            this.takeoff=false;
+            this.vx=-this.facing*(1.7-.58*this.style.motion.weight);
+            this.vy=2.6+.7*this.style.motion.upper;
+          }
+        }
         if (!m.air && f >= m.s + m.r) this.endAttack();
         break;
       case 'rise':
-        if (this.phase === 0 && f >= m.s) { this.phase = 1; this.vy = m.vy[this.strong]; this.vx = m.vx * this.facing; this.y = 0.01; this.takeoff=false; this.invul = m.invul; this.airF = 0; this.airT = (2 * this.vy) / GRAVITY; }
+        if (this.phase === 0 && f >= m.s) {
+          const {twist,upper}=this.style.motion;
+          this.phase=1; this.vy=m.vy[this.strong]*(1+.027*twist);
+          this.vx=m.vx*this.facing*(1+.37*upper);
+          this.y=.01; this.takeoff=false; this.invul=m.invul;
+          this.airF=0; this.airT=2*this.vy/GRAVITY;
+        }
         break;
       case 'dive':
-        if (f < m.s) { this.vx = 0; this.vy = 1 + GRAVITY; }
-        else { this.phase = 1; this.vx = m.vx * this.facing; this.vy = -m.vy + GRAVITY; }
+        if (f < m.s) {
+          this.vx *= .61;
+          this.vy = this.vy*.5+.5+GRAVITY;
+        } else {
+          const {sweep,upper}=this.style.motion;
+          const drive=.64+.36*smooth(0,2,f-m.s);
+          this.phase=1;
+          this.vx=m.vx*this.facing*(1+.2*sweep)*drive;
+          this.vy=-m.vy*(1+.2*upper)*drive+GRAVITY;
+        }
         break;
       case 'tele': {
         const end = m.s + m.gone;
@@ -426,7 +479,8 @@ export class Fighter {
         const dur = m.dur[this.strong];
         if (f < m.s) this.vx = 0;
         else if (f < m.s + dur) {
-          this.vx = m.vx * this.facing;
+          const age=f-m.s;
+          this.vx = this.facing*(rushDistance(this.style.motion,m,age+1,dur)-rushDistance(this.style.motion,m,age,dur));
           if (f === m.s) {
             if (m.hop) { this.y = 0.01; this.vy = m.hop; }
             if (m.burst) game.burst(this.x + this.facing * 44 * this.ch.scale, 60 * this.ch.scale, this.ch.fx, 1);
@@ -612,7 +666,9 @@ export class Fighter {
       hitPose:this.hitPose,stun:this.stun+1-alpha,impact:impactAt(this.contactBeat,clock),
       alpha, vy:interp(this.prevVy,this.vy), link:this.link, backward:this.walkBack,
       height:interp(this.prevY??this.y,this.y), takeoff:this.takeoff,
-      airDirection:this.jumpHx*this.facing, landing:Math.max(0,this.landing-1+alpha),
+      airDirection:interp(this.prevLaunchDir,this.launchDir),landingPower:this.landingPower,
+      poseVy:interp(this.prevPoseVy,this.poseVy),
+      landing:Math.max(0,this.landing-1+alpha),
       momentum:interp(this.prevMomentum,this.momentum),rollDir:this.rollDir,entryLoad:this.entryLoad,
       walkBlend:interp(this.prevWalkBlend,this.walkBlend),
       walkDirection:interp(this.prevWalkDirection,this.walkDirection),

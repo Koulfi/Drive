@@ -1,6 +1,7 @@
 import {guardAt,keepBody,splitGuard} from './guard.js';
 import {flightAt,techniqueAt} from './technique-motion.js';
 import {styleFor} from './styles.js';
+import {dodgeAt} from './mobility.js';
 /** Fighting shuffle. Stride and contact are in world units, independent of display Hz. */
 const tau=2*Math.PI;
 const clamp=u=>Math.min(1,Math.max(0,u));
@@ -202,7 +203,7 @@ function drawGuard(g,rig,centre,torso,motion,scale){
   const {shoulder,upper,fore,armLength,foreLength}=arms;
   const {lift,reach,sleeve,cuff}=armAt(arms,motion,scale);
   const elbow=endpoint(shoulder,lift,sleeve),zero={x:0,y:0};
-  if(motion.punch>0){
+  if(motion.punch>0||motion.casting){
    const knuckle=endpoint(elbow,reach,cuff),a=motion.lean;
    const x=(knuckle.x-centre.x)*motion.profile,y=knuckle.y-centre.y;
    motion.fist={x:torso.x+x*Math.cos(a)-y*Math.sin(a),y:torso.y+x*Math.sin(a)+y*Math.cos(a)};
@@ -225,8 +226,11 @@ function drawGuard(g,rig,centre,torso,motion,scale){
    paint(g,near,elbow,end,a-base);
    const hand=endpoint(end,a,length(elbow,nearHand));
    const x=(hand.x-centre.x)*motion.profile,y=hand.y-centre.y;
-   motion.fist={x:torso.x+x*Math.cos(motion.lean)-y*Math.sin(motion.lean),
+   const wrist={x:torso.x+x*Math.cos(motion.lean)-y*Math.sin(motion.lean),
     y:torso.y+x*Math.sin(motion.lean)+y*Math.cos(motion.lean)};
+   // Hand over the charge continuously, even when both palms are visible.
+   const far=motion.fist,share=far?ease(clamp(u/(u+motion.punch+.001))):1;
+   motion.fist=far?{x:mix(far.x,wrist.x,share),y:mix(far.y,wrist.y,share)}:wrist;
   }else paint(g,near,elbow,elbow,motion.near);
  }
  g.restore();
@@ -239,9 +243,10 @@ export function drawFootwork(g,frame,ch,o,pose){
 
  const rig=frame.rig;if(!rig)return false;
  const {legs,horse}=rig,{h,w,scale}=frame;
- const air=flightAt(o);
+ const air=flightAt(o.style?o:{...o,style});
  const age=(o.frame||0)+(o.alpha||0);
- const evade=o.state==='roll'?Math.sin(Math.PI*Math.min(1,Math.max(0,age/22)))**1.45:0;
+ const dir=o.rollDir||1,slip=o.state==='roll'?dodgeAt(style.motion,age,dir):null;
+ const evade=slip?.body||0,skip=slip?.skip||0;
  const advance=Math.max(move?.run||0,evade);
  const phase=(o.walkPhase??0)+(move?.steps||0)/strideFor(ch),t=(o.time||0)+(o.alpha||0);
  const walking=o.walkBlend??(o.state==='walk'?1:0);
@@ -249,13 +254,13 @@ export function drawFootwork(g,frame,ch,o,pose){
  const stride=strideFor(ch)/(ch.scale*scale);
  const direction=o.walkDirection??(o.backward?-1:1);
  const motion=stanceAt(style,phase,t,weight,o.guardBlend||0,move,direction);
- const momentum=o.momentum||0,dir=o.rollDir||1;
- motion.dx+=1.3*momentum+dir*evade*4;
- motion.sink+=evade*(horse?6:14);
- motion.lean+=.065*momentum+dir*evade*.43;
- motion.near+=.24*air.sweep-.35*evade;
- motion.wrist-=.34*air.sweep+.38*evade;
- motion.shoulder-=.28*air.sweep+.4*evade;
+ const momentum=o.momentum||0;
+ motion.dx+=1.3*momentum+(slip?.dx||0);
+ motion.sink+=(slip?.sink||0)*(horse?.58:1)-skip;
+ motion.lean+=.065*momentum+(slip?.lean||0);
+ motion.near+=.24*air.sweep+(slip?.near||0);
+ motion.wrist+=air.wrist-.34*air.sweep+(slip?.wrist||0);
+ motion.shoulder+=air.shoulder-.28*air.sweep+(slip?.arm||0);
  // Shift onto the bent supporting leg before reaching low. This weight
  // is continuous through a chain, including a crouching jab into a special.
  const low=o.low??(o.crouching||o.state==='crouch'?1:0);
@@ -302,7 +307,7 @@ export function drawFootwork(g,frame,ch,o,pose){
  // Shoulders lead the pelvis slightly. Pass through a narrower profile on
  // both sides without dissolving one silhouette into another.
  const shoulders=turn+.24*spin;
- motion.profile=1-.23*spin*Math.sin(shoulders)**2-.055*motion.cross+motion.twistStep;
+ motion.profile=1-.23*spin*Math.sin(shoulders)**2-.055*motion.cross+motion.twistStep-(slip?.turn||0);
  motion.back=spin>.5&&Math.cos(shoulders)<-.08;motion.twist=-.09*depth;
  const {dx,sink,lean}=motion;
  const centre={x:w*.5,y:legs[0].hip.y},torso={x:centre.x+dx/scale,y:centre.y+sink/scale};
@@ -325,6 +330,12 @@ export function drawFootwork(g,frame,ch,o,pose){
   const pivotHeel=!horse&&i===0?(motion.cross+(move?.plant||0))*(1-air.air):0;
   let foot={x:ankle.x+spread+(step.x+inward)*stepWeight+1.5*pivotHeel/scale,
    y:ankle.y-(stepWeight*step.lift*(style.lift+advance*2)+1.23*pivotHeel)/scale};
+  if(slip){
+   const front=(i>=legs.length/2)===(dir>0);
+   const bend=front?slip.lead:slip.late;
+   foot.x+=dir*(front?1:-1)*bend*style.motion.swivel*3.2/scale;
+   foot.y-=(skip*(front?1.38:.92)+bend*evade*1.1)/scale;
+  }
   if(move?.advance&&!horse){
    const plant=move.advance/ch.scale/scale;
    foot.x+=i?plant*.27:-plant*.68;
@@ -347,14 +358,15 @@ export function drawFootwork(g,frame,ch,o,pose){
   }
   if(air.air){
    const lead=horse?i>=2:fwd;
-   const a=lead?.79-1.11*air.tuck:1.75-.61*air.tuck;
-   const b=lead?1.54+.65*air.tuck:1.91+.89*air.tuck;
+   const phase=clamp(.4*air.tuck+.6*air.reach);
+   const a=lead?mix(.79,air.knee,phase):mix(1.75,air.trail,phase);
+   const b=lead?mix(1.54,air.shin,phase):mix(1.91,air.heel,phase);
    const u=air.air*(horse?.63:1);
    const floating=endpoint(pivot,a-air.direction*.13,upper);
    const boot=endpoint(floating,b-air.direction*.075,lower);
    mid.x=mix(mid.x,floating.x,u);mid.y=mix(mid.y,floating.y,u);
    foot.x=mix(foot.x,boot.x,u);foot.y=mix(foot.y,boot.y,u);
-   toe+=u*(lead?.52:.94);
+   toe+=u*(lead?.42+.35*(b-2):.7+.23*(b-2));
   }
   if(horse&&i>=2&&move?.chamber>0){
    // The two front hooves rise from the chest. Keep the rear pair bearing
@@ -378,11 +390,11 @@ export function drawFootwork(g,frame,ch,o,pose){
    if(spin){
     // Project the hip, knee and heel from a circular sweep in depth.
     // Foreshortening is applied independently to each bone.
-    const kneeX=pivot.x+upper*(.94*across+.13*depth),kneeY=pivot.y+upper*(-.23+.24*depth);
+    const kneeX=pivot.x+upper*(.94*across+.13*depth),kneeY=pivot.y+upper*(-.23+.24*depth-.27*move.orbitLift);
     mid.x=mix(mid.x,kneeX,spin);mid.y=mix(mid.y,kneeY,spin);
     foot.x=mix(foot.x,kneeX+lower*(.96*across-.21*depth),spin);
-    foot.y=mix(foot.y,kneeY+lower*(-.2*across+.42*depth+.09),spin);
-    toe=mix(toe,-1.03*across+.33*depth,spin);
+    foot.y=mix(foot.y,kneeY+lower*(-.2*across+.42*depth+.09-.3*move.orbitLift),spin);
+    toe=mix(toe,-1.03*across+.33*depth-.21*move.orbitLift,spin);
    }
   }
   if(fwd&&move?.chamber)motion.foot=foot;
@@ -394,9 +406,10 @@ export function drawFootwork(g,frame,ch,o,pose){
   }else paint(g,leg.shoe,ankle,foot,toe);
   paint(g,leg.thigh,hip,pivot,angle(pivot,mid)-thighAngle,thighAngle,length(pivot,mid)/upper);
  }
+ motion.casting=o.move?.type==='proj';
  drawGuard(g,rig,centre,torso,motion,scale);
- if(o.move?.trail&&!o.move.type){
-  const pt=o.move.limb?.startsWith('f')?motion.foot:motion.fist;
+ if(o.move?.trail||o.move?.type){
+  const pt=o.move.type?(motion.foot||motion.fist):o.move.limb?.startsWith('f')?motion.foot:motion.fist;
   if(pt)o.contact={x:(pt.x+frame.offset)*ratio*.5,y:(pt.y-h)*ratio*.5};
  }
  g.restore();return true;

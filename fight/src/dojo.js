@@ -3,9 +3,77 @@ import {matchArt} from './art.js';
 import {styleFor,keyboard,symbols,notation} from './styles.js';
 import {previewInput} from './combinations.js';
 
+const techniques=ch=>[...ch.specials,ch.super,ch.super2];
+const directions={n:'',f:'right',b:'left',d:'down',u:'up',air:''};
+const labels={n:'Spécial',f:'Avant + Spécial',b:'Arrière + Spécial',d:'Bas + Spécial',u:'Haut + Spécial',air:'En saut + Spécial'};
+function instruction(ch,mode){
+ const style=styleFor(ch);
+ if(mode===0)return style.title+' · Maintiens arrière pour te protéger.';
+ if(mode===3)return style.motion.jumpName+' · Haut + avant ou arrière.';
+ if(mode===4)return style.motion.dodgeName+' · Esquive, ou arrière + Esquive. 20 POW.';
+ if(mode>10)return '100 POW · Spécial + '+(mode===11?'poing fort':'pied fort')+'.';
+ if(mode>=5){
+  const m=techniques(ch)[mode-5];
+  return labels[m.easy]+(m.cost?' · '+m.cost+' POW':'');
+ }
+ return 'Enchaîne au contact. P = poing, K = pied, + = coup fort.';
+}
+
+// Each replay sends the actual inputs through the match, including meter,
+// super freeze, airborne restrictions, hitstop and landing recovery.
+function showcase(ch,partner,stage,mode){
+ const m=techniques(ch)[mode-5],jump=mode===3,dodge=mode===4;
+ const high=jump||m?.air||m?.type==='rise';
+ const width=high?388:dodge?252:292,scale=1040/width;
+ const match=new Match({chars:[ch,partner],stage,audio:{play(){}},onEnd(){},viewWidth:width});
+ const [p,q]=match.f;
+ const gap=jump?170:dodge?116:m.throw?27:m.type==='rise'?34:m.type==='proj'?94:m.air?77:56;
+ const repeat=jump?70:51;
+ let end;
+ function reset(){
+  match.newRound();match.phase='fight';match.t=0;
+  p.meter=100;p.x=p.prevX=600-(jump?46:dodge?27:gap/2);
+  q.x=q.prevX=p.x+gap;q.hidden=jump||dodge;
+  if(m?.heal)p.hp=p.redHp=ch.hp*.65;
+  end=m?205:repeat*2+10;
+ }
+ reset();
+ return {
+  match,
+  advance(){
+   const t=match.t,keys={};
+   if(!m){
+    if(t===10||t===repeat+10){
+     keys[t===10?'right':'left']=true;
+     keys[jump?'up':'dodge']=true;
+    }
+   }else if(m.air&&t===7)keys.up=true;
+   else if(t===(m.air?20:12)){
+    keys.sp=true;
+    if(mode>10)keys[mode===11?'b':'d']=true;
+    else if(directions[m.easy])keys[directions[m.easy]]=true;
+   }
+   match.update(keys,{});
+   if(!m)match.camX=match.prevCamX=600-width/2;
+   if(m&&t>23&&p.free&&!p.airborne&&!match.proj.length)end=Math.min(end,t+30);
+   if(match.t>=end)reset();
+  },
+  status(){
+   if(!m)return (jump?p.style.motion.jumpName:p.style.motion.dodgeName)+' · '+(match.t<repeat?'Avant':'Arrière');
+   return m.name;
+  },
+  draw(g,alpha){
+   g.setTransform(scale,0,0,scale,0,600-(high?218:212)*scale);
+   match.draw(g,alpha,false);
+   return 0;
+  }
+ };
+}
+
 // Use the same buttons, contact checks, camera units and pose renderer as a
 // real match. One partner is enough for all demonstrations, even on mobile.
 export function demonstration(ch,partner,stage,mode){
+ if(mode>=3)return showcase(ch,partner,stage,mode);
  const match=new Match({chars:[ch,partner],stage,audio:{play(){}},onEnd(){},viewWidth:260});
  const [p,q]=match.f,walking=mode===0;
  const route=p.style.combos[mode-1];
@@ -55,7 +123,8 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
  const el=id=>document.getElementById('dojo-'+id);
  const modal=document.getElementById('dojo'),cast=el('cast'),state=el('state');
  const canvas=el('view'),g=canvas.getContext('2d');
- const buttons=[el('stance'),el('hand'),el('foot')];
+ const buttons=[el('stance'),el('hand'),el('foot'),el('jump'),el('dodge')];
+ const special=el('special');
  for(const c of characters)cast.add(new Option(c.name,c.id));
  let index=0,mode=0,slow=false,session=0,demo=null,last=0,acc=0,raf=0,lit=-1;
  let tokens=[];
@@ -65,7 +134,11 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
   demo=demonstration(ch,characters[index===1?0:1],homeStage(ch),mode);
   last=0;acc=0;lit=-1;canvas.style.opacity=1;
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
-  tokens=buttons[mode].querySelectorAll('b');
+  for(const t of tokens)t.classList.remove('lit');
+  tokens=buttons[mode]?.querySelectorAll('b')||[];
+  special.selectedIndex=mode>=5?mode-4:0;
+  special.classList.toggle('active',mode>=5);
+  el('instruction').textContent=instruction(ch,mode);
  }
  function draw(now){
   if(!modal.open)return;
@@ -88,7 +161,11 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
   index=cast.selectedIndex=(i+characters.length)%characters.length;
   const ch=characters[index],style=styleFor(ch),partner=characters[index===1?0:1];
   el('count').textContent=String(index+1).padStart(2,'0')+' / '+characters.length;
-  buttons[0].textContent=style.title;
+  const title=new Option('Spéciaux et furies','');
+  title.disabled=true;
+  special.replaceChildren(title);
+  techniques(ch).forEach((m,k)=>special.add(new Option((k>5?'Furie '+(k-5)+' · ':'')+m.name,String(k+5))));
+  special.disabled=true;
   style.combos.forEach(({name,keys},k)=>{
    const b=buttons[k+1];
    b.innerHTML='<span>'+name+'<small>Clavier · '+notation(keys,keyboard)+'</small></span><span class="dojo-keys">'+
@@ -98,7 +175,7 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
   state.textContent='Chargement…';
   await Promise.all([preparation,matchArt([ch.id,partner.id],homeStage(ch).id)]);
   if(job!==session||!modal.open)return;
-  buttons.forEach(b=>b.disabled=false);restart();
+  special.disabled=false;buttons.forEach(b=>b.disabled=false);restart();
  }
  el('open').onclick=()=>{
   input.reset();modal.showModal();mode=0;
@@ -108,10 +185,8 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
  cast.onchange=()=>select(cast.selectedIndex);
  el('prev').onclick=()=>select(index-1);
  el('next').onclick=()=>select(index+1);
- buttons.forEach((b,i)=>b.onclick=()=>{
-  for(const t of tokens)t.classList.remove('lit');
-  mode=i;restart();
- });
+ buttons.forEach((b,i)=>b.onclick=()=>{mode=i;restart();});
+ special.onchange=()=>{mode=Number(special.value);restart();};
  el('speed').onclick=()=>{slow=!slow;el('speed').setAttribute('aria-pressed',String(slow));};
  el('replay').onclick=()=>{if(demo)restart();};
  el('practice').onclick=()=>{modal.close();practice(index);};

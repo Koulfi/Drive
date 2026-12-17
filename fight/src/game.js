@@ -249,7 +249,7 @@ export class Match {
   }
 
   // ---------- Rendu ----------
-  draw(ctx, alpha=1) {
+  draw(ctx, alpha=1, hud=true) {
     const sx = this.shakeT>0 ? Math.sin((this.t+alpha)*1.46)*(this.shakeT+1-alpha)*.32 : 0;
     const blend=this.frozen||this.superT>0?1:alpha;
     const cam = (this.prevCamX??this.camX)+(this.camX-(this.prevCamX??this.camX))*blend+sx;
@@ -262,7 +262,7 @@ export class Match {
     for (const p of this.proj) { const shown={...p,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*blend,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*blend,t:p.t+blend};this.drawProj(ctx,shown,cam); }
     for (const e of this.fx) this.drawFx(ctx, e, cam);
     if (this.flashT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(0, 0, this.viewW, VIEW_H); }
-    this.drawHud(ctx);
+    if(hud)this.drawHud(ctx);
   }
 
   drawSuperBg(ctx, cam) {

@@ -160,10 +160,15 @@ body.immersive:not(.phone-portrait) #mobile-sound{order:2;margin-left:5px}
     <select id="dojo-cast" aria-label="Combattant du dojo"></select>
     <button id="dojo-next" aria-label="Combattant suivant">›</button>
    </div>
-   <button id="dojo-stance"></button>
+   <div class="dojo-mobility">
+    <button id="dojo-stance">Garde</button>
+    <button id="dojo-jump">Saut</button>
+    <button id="dojo-dodge">Esquive</button>
+   </div>
+   <select id="dojo-special" aria-label="Techniques du dojo"></select>
    <button id="dojo-hand" class="dojo-route"></button>
    <button id="dojo-foot" class="dojo-route"></button>
-   <p>Enchaîne dès que le coup touche. P = poing, K = pied, + = coup fort.</p>
+   <p id="dojo-instruction">Enchaîne dès que le coup touche. P = poing, K = pied, + = coup fort.</p>
    <button id="dojo-practice">S’entraîner</button>
   </div>
  </div>

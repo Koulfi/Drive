@@ -118,12 +118,17 @@ export function drawTechnique(g,f,cam,floor,t,alpha=1){
   if(charging&&age<=0){
    const u=Math.max(0,Math.min(1,frame/Math.max(1,m.s))),r=u*(m.fury?28:16);
    g.globalAlpha=u*.9;
-   const hot=m.effect==='fire',cx=8+u*u*26;
-   if(r>0)castLight(g,cx,-9,r*1.65,hot?burns:ion,.75);
-   if(r>0)element(g,hot?1:3,t*.19,cx,hot?-3:-9,r*1.3,r*1.4);
+   // Follow the moving wrist or boot, then detach at the projectile's origin.
+   const hot=m.effect==='fire',s=f.ch.scale,detach=u**5;
+   const hand=f.contact,releaseY=m.ground?9:(m.air?38:m.arc?70:50)*1.15*s;
+   const cx=(hand?.x??(8+u*u*26))*(1-detach)+34.5*s*detach;
+   const cy=45*s+(hand?.y??(-54*s))*(1-detach)-releaseY*detach;
+   if(r>0)castLight(g,cx,cy,r*1.65,hot?burns:ion,.75);
+   if(r>0)element(g,hot?1:3,t*.19,cx,cy+(hot?6:0),r*1.3,r*1.4);
   }
  }else if(m.effect==='cyclone'||m.signature==='spin'){
   const r=(m.fury?119:99)*f.ch.scale;
+  g.translate(0,-14*(f.style?.motion.sweep||0)*f.ch.scale);
   if(cinema.vortex){
    const u=turnAt(m,age,active);
    g.rotate(Math.sin(u)*.19);
@@ -143,8 +148,9 @@ export function drawTechnique(g,f,cam,floor,t,alpha=1){
   }
  }else if(m.effect==='fire'){
   const u=Math.min(1,age/Math.max(1,active)),dy=m.type==='rise'?-25-18*u:0;
-  castLight(g,23,dy,27,burns,.55);
-  element(g,1,t*.23,24,dy+12,30,39);
+  const fx=f.contact?.x??23,fy=f.contact?f.contact.y+45*f.ch.scale:dy;
+  castLight(g,fx,fy,27,burns,.55);
+  element(g,1,t*.23,fx+1,fy+12,30,39);
  }else if(['speed','gravity','comet'].includes(m.effect)){
   if(m.effect==='comet')g.rotate(.85);
   const trail=g.createLinearGradient(-59,0,23,0);

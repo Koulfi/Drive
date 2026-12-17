@@ -1,3 +1,4 @@
+import {mobilityFor} from './mobility.js';
 // Distances in the rig's 92-unit reference space, rotations in degrees.
 // Gait: step pattern, stride per cycle, free ankle height, vertical travel, arm swing.
 // Guard: stance width adjustment per side, knee bend, pitch, near hand, far arm, wrist.
@@ -8,7 +9,7 @@ function style(id,title,gait,guard,hands,feet,route,punch,kick){
  const [width,bend,pitch,near,arm,wrist]=guard,rad=Math.PI/180;
  const combos=[punch,kick].map((name,i)=>({name,keys:route.slice(0,2)+route[2+i]}));
  styles[id]={title,step,stride,lift,bob,swing,width,bend,pitch:pitch*rad,near:near*rad,
-  arm:arm*rad,wrist:wrist*rad,hands,feet,combos};
+  arm:arm*rad,wrist:wrist*rad,hands,feet,combos,motion:mobilityFor(id)};
 }
 // Four routes per opening button pair across the roster. A character can
 // choose a hand or foot finish. Neither branch plays itself.

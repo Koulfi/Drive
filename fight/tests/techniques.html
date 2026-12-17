@@ -33,6 +33,11 @@ function reset(){
  if(move&&!move.air)f.start(move,1,match);
 }
 const chains={
+ evade:{label:'Esquive avant',length:32,inputs:{2:{dodge:true}}},
+ retreat:{label:'Esquive arrière',length:32,inputs:{2:{dodge:true,left:true}}},
+ vault:{label:'Esquive → saut → spécial aérien',length:80,air:true,inputs:{
+  1:{dodge:true},21:{up:true,right:true},37:{sp:true}
+ }},
  cross:{label:'Direct → poing fort → spécial',length:54,inputs:{2:{a:true},6:{b:true},12:{sp:true}}},
  low:{label:'Direct bas → uppercut',length:40,inputs:{4:{a:true},9:{b:true}},hold:19},
  sweep:{label:'Balayage → garde',length:45,inputs:{6:{d:true}},hold:24},
@@ -63,7 +68,7 @@ function subject(cam,alpha,fx){
 }
 function contactSheet(){
  reset();canvas.width=1600;canvas.height=1050;
- const airborne=!chains[action.value]&&(!move||move.air||move.type==='rise');
+ const airborne=chains[action.value]?.air||!chains[action.value]&&(!move||move.air||move.type==='rise');
  const span=chains[action.value]?limit-5:move?.spin?move.s+move.dur[1]+move.r:limit-9;
  for(let i=0;i<20;i++){
   const time=span*i/19;
@@ -85,12 +90,13 @@ function begin(){
 }
 function choose(){
  move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
- limit=chains[action.value]?.length??(!move?54:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
+ limit=chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
  begin();
 }
 async function load(){
  const request=++job;ready=false;out.textContent='Chargement…';ch=CHARS[who.selectedIndex];
  stage=stages.find(s=>s.id===(ch.homeStage||base[who.selectedIndex]))||stages[0];
+ const previous=action.value;
  action.replaceChildren(new Option('Saut avant','jump'),new Option('Saut arrière','back'));
  for(const [i,c] of styleFor(ch).combos.entries()){
   chains['combo'+i]={label:'Combo · '+c.name,length:39,inputs:{
@@ -99,7 +105,7 @@ async function load(){
  }
  for(const [key,c] of Object.entries(chains))action.add(new Option(c.label,key));
  [...ch.specials,ch.super,ch.super2].forEach((m,i)=>action.add(new Option((i>5?'Furie · ':'')+m.name,String(i))));
- action.value=ch.id==='akio'?'1':'0';
+ action.value=previous&&Array.from(action.options).some(o=>o.value===previous)?previous:ch.id==='akio'?'1':'0';
  await matchArt([ch.id],stage.id);if(request===job)choose();
 }
 function render(now){

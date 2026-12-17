@@ -1,4 +1,5 @@
 import {proj,airProj,rise,rush,dive,grab,tele} from './data.js';
+import {mobilityFor} from './mobility.js';
 const P={
  akio:['fire','spin','flame','dragon','wave','airfire'],shen:['spirit','palms','blink','dragon','lotus','airspirit'],jules:['disc','skate','boomerang','upper','trap','airdisc'],deon:['ball','charge','dribble','dunk','lob','airball'],kage:['kunai','slash','blink','flip','shadowtrap','airkunai'],aran:['elbow','knee','teep','upper','quake','dive'],victor:['card','charge','grab','upper','mine','aircard'],nova:['beam','flight','shock','rise','flame','dive'],
  orion:['plasma','jet','blink','gravity','orbit','airplasma'],elise:['ribbon','spin','backstep','rise','petal','dive'],ace:['tennis','charge','boomerang','smash','lob','airtennis'],iris:['acid','charge','shield','upper','trap','airacid'],volt:['lightning','charge','blink','rise','mine','airlightning'],pip:['confetti','spin','grab','rise','balloon','airconfetti'],razor:['sound','charge','counter','upper','quake','dive'],zeta:['homing','flight','blink','antigrav','spore','airhoming'],kick:['disc','skate','slide','flip','grind','airdisc'],riley:['boomerang','spin','slide','flip','trap','airdisc'],maya:['paper','charge','counter','upper','mine','airpaper'],lyra:['sound','spin','slide','knee','quake','dive'],
@@ -41,6 +42,7 @@ function recipe(key) {
 }
 export function diversify(ch) {
  const profile=P[ch.id];if(!profile)return;
+ ch.jump=mobilityFor(ch.id).impulse;
  const old=ch.specials,slots=['n','f','b','d','u','air'];
  ch.specials=profile.map((key,i)=>({...recipe(key),name:old.find(m=>m.easy===slots[i])?.name||old[i]?.name||ch.name+' '+i,easy:slots[i],motion:i===3?'dp':i===2||i===4?'qcb':'qcf',btn:i===1||i===4?'k':'p',air:i===5?1:0,signature:key}));
  const n=recipe(profile[0]);ch.super={...n,name:ch.super.name,motion:'super',btn:'p',air:0,s:10,r:38,size:2.2,hits:5,shots:profile[0]==='beam'?1:3,interval:8,dmg:4.7,fury:1,cost:0,last:{kd:1,launch:[3.5,7]}};

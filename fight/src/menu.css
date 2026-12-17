@@ -151,8 +151,12 @@ body:not(.lobby) #dojo-open{display:none}
 .dojo-pick select{flex:1;min-width:0;background:#0b111c;color:white;border:1px solid #485061;border-radius:6px;
  font:italic 800 24px Tour,Impact,sans-serif;padding:4px 12px;height:40px}
 .dojo-details{display:grid;gap:10px}
-#dojo-stance{text-align:left}
-#dojo[open] #dojo-stance:before{content:'◈';color:#ff894d;margin-right:8px}
+.dojo-mobility{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#dojo .dojo-mobility button{padding-inline:3px}
+.dojo-details,.dojo-pick{min-width:0;grid-template-columns:minmax(0,1fr)}
+#dojo-special{width:100%;min-width:0;height:36px;font:650 13px Inter;border-radius:6px;padding:0 7px;
+ background:#101a28;color:#e0e6f4;border:1px solid #485061;text-overflow:ellipsis}
+#dojo-special.active{color:#ffd2af;border-color:#ff854a;background:#35251f}
 #dojo .dojo-route{text-align:left;min-height:58px}
 .dojo-route small{display:block;font:550 11px Inter;color:#bcc9dc;margin-top:4px}
 .dojo-keys{display:flex;gap:4px}
@@ -178,4 +182,16 @@ body:not(.lobby) #dojo-open{display:none}
  #dojo .dojo-route{min-height:40px}
  .dojo-pick select{height:34px;font-size:20px}.dojo-route small{margin-top:0;font-size:10px}
  #dojo .dojo-details p{font-size:10px;line-height:1.25}
+ #dojo-special{height:32px;font-size:12px}
+}
+@media (orientation:landscape) and (max-height:360px){
+ #dojo{padding:5px 10px}
+ #dojo form{margin-bottom:3px}#dojo form button{min-height:26px;padding:0 5px}
+ .dojo-details{gap:3px}
+ #dojo .dojo-route{min-height:35px}
+ #dojo .dojo-details p{margin:0}
+ #dojo button,#dojo #dojo-practice,.dojo-pick select,#dojo-special{min-height:29px;height:29px}
+ #dojo .dojo-route{height:auto}
+ #dojo-view{max-height:calc(96dvh - 87px)}
+ #dojo-state{font-size:10px;left:5px;top:5px}
 }
