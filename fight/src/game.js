@@ -1,3 +1,4 @@
+import {entryTicks} from './presence.js';
 import {holdPlan,holdAt} from './grappling.js';
 import { paperImpact } from './signatures.js';
 import { drawSpell, drawTechnique, thermalImpact } from './spells.js';
@@ -78,8 +79,10 @@ export class Match {
     for (const f of this.f) if (f.redHp > f.hp) f.redHp = Math.max(f.hp, f.redHp - 0.35);
 
     if (this.phase === 'intro') {
-      if (this.phaseT === 1) { this.banner = { text: `MANCHE ${this.round}`, t: 0, max: 62 }; this.sfx('round'); }
-      if (this.phaseT >= 64) {
+      if (this.phaseT === 1) {
+        for(const f of this.f)if(!f.hidden)f.set('entrance',0);
+        this.banner = { text: `MANCHE ${this.round}`, t: 0, max: 62 }; this.sfx('round'); }
+      if (this.phaseT > entryTicks) {
         // The start cue and the first controllable frame must coincide.
         this.banner={text:'COMBAT !',t:0,max:32,pal:ICE};
         this.sfx('fight');
@@ -433,7 +436,7 @@ export class Match {
     if (b) {
       const s = b.big ? 5 : 3, pop = b.t < 6 ? 1 + (6 - b.t) * 0.0 : 1;
       if (b.t > b.max - 8 && (b.t & 1)) return;
-      const yy = b.big ? 78 : 86;
+      const yy = this.phase==='intro'?54:b.big?78:86;
       text(ctx, b.text, this.viewW / 2, yy * pop, { scale: b.t < 4 ? s + 1 : s, color: b.pal || FIRE, outline: '#1a0a2a', align: 'center' });
       if (b.sub && b.t > 30) text(ctx, b.sub, this.viewW / 2, yy + 34, { scale: 2, color: ICE, outline: '#1a0a2a', align: 'center' });
     }

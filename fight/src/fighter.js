@@ -1,4 +1,5 @@
-import { techniqueAt, attackFrame, impactAt } from './technique-motion.js';
+import {performanceAt,entryTicks} from './presence.js';
+import { techniqueAt, attackFrame, impactAt, motionLink } from './technique-motion.js';
 import { drawFighter } from './art.js';
 import { strideFor } from './footwork.js';
 import { Sprite, POSES, lerpPose, hipHeight } from './sprite.js';
@@ -40,7 +41,7 @@ export class Fighter {
       stun: 0, invul: 0, combo: 0, comboT: 0, juggle: 0, flash: 0, buf: [], btn: null, prev: {}, tapT: 0, tapDir: 0,
       lastRel: 0, spb: 0, fub: 0, crouching: false, hitPose: 'hitHi', proj: null, bounced: false, armor: 0, time: 0, landT: 0,
       dodgeT: 0, dodgeCooldown: 0, guardAge: 99, wasGuard: false, throwTechT: 0, walkPh: 0, prevWalkPh:0,walkBlend:0,prevWalkBlend:0,link:null,walkBack:false,walkDirection:0,prevWalkDirection:0, shown: P.stance, from: P.stance, blendT: 0, blendN: 0, turn: 0, spinA: 0, tumble: 0, spinKO: false,
-      hidden: false, grabbed: false, grip:null,throwExit:null,riposteT:0,replyPending:false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,poseVy:0,prevPoseVy:0,
+      hidden: false, grabbed: false, grip:null,throwExit:null,actExit:null,tauntT:0,tauntEdge:false,riposteT:0,replyPending:false, lastX: x, lastY: 0, drawnAt: -1, startPose: P.stance, airF: 0, jumpHx: 0, landing: 20, takeoff: false, prevVy:0,poseVy:0,prevPoseVy:0,
       low:0,prevLow:0,tail:null,tailStart:-10,spDir:null,queuedSpecial:null,contactBeat:null,
       dodgeDirection:0, chord:false, momentum:0, prevMomentum:0, entryLoad:0,
       sequence:0,queuedFinish:null,guardBlend:0,prevGuardBlend:0,stepIn:0,
@@ -63,6 +64,8 @@ export class Fighter {
     this.tailStart=this.time;
   }
   set(state, blend = 5) {
+    if(this.state==='taunt'&&this.f<this.style.presence.duration)
+      this.actExit={frame:Math.max(0,this.f-1),at:this.time};
     if(!FREE[state]){this.riposteT=0;this.replyPending=false;}
     if(state==='hit'||state==='airhit'||state==='blockstun'||state==='held'){
       this.throwExit=null;
@@ -158,7 +161,10 @@ export class Fighter {
   start(m, strong, game,sequence=0) {
     this.queuedJump=null;
     this.entryLoad=this.state==='prejump'?smooth(0,2,this.f-1):0;
-    this.link=this.sampleMotion(this.f-1,this.y,this.time-this.tailStart-1);
+    const frame=this.f-1,age=this.time-this.tailStart-1;
+    const outgoing=this.sampleMotion(frame,this.y,age);
+    this.link=motionLink(outgoing,outgoing&&this.state==='attack'&&frame>.5?
+      this.sampleMotion(frame-.5,this.y,age-.5):null);
     const opener=NORMALS[this.style.combos[0].keys[0]];
     this.sequence=sequence||(this.state!=='attack'&&m===opener?1:0);
     this.stepIn=m.step||(sequence===2?5:sequence===3?8:0);
@@ -192,6 +198,7 @@ export class Fighter {
   /** Inputs are sampled even during hitstop: a short tap must not be lost. */
   bufferInput(inp) {
     const pressed=k=>inp[k]&&(!this.prev[k]||inp.pressed?.includes(k));
+    this.tauntEdge=!!pressed('taunt');
     // Keep an upward tap over the last five ticks of a sidestep or landing.
     // Up + special remains an attack and never schedules a second jump.
     if(pressed('up')&&!inp.sp&&(this.state==='roll'&&this.f>=dodgeTicks-5||
@@ -233,6 +240,7 @@ export class Fighter {
     }
     this.prev={a:inp.a,b:inp.b,c:inp.c,d:inp.d,sp:inp.sp,fury:inp.fury,dodge:inp.dodge,up:inp.up};
     this.prev.chord=chord;
+    this.prev.taunt=!!inp.taunt;
   }
 
   get canEvade(){
@@ -273,6 +281,8 @@ export class Fighter {
     if (this.flash > 0) this.flash--;
     if (this.invul > 0) this.invul--;
     if (this.turn > 0) this.turn--;
+    if(this.tauntT>0)this.tauntT--;
+    if(this.actExit&&this.time-this.actExit.at>7)this.actExit=null;
     if (this.comboT > 0 && --this.comboT === 0) this.combo = 0;
     if(this.grip){
       // Both clocks advance, but the paired trajectory owns position and
@@ -306,6 +316,11 @@ export class Fighter {
     this.holdBack = rel < 0 || !!inp.guard; this.holdDown = !!inp.down;
     this.guardAge=this.holdBack?(this.wasGuard?this.guardAge+1:0):99;this.wasGuard=this.holdBack;
 
+    // The opening beat commits the player. After it, a step, guard,
+    // evade or attack can interrupt the gesture on the same input tick.
+    if(this.state==='taunt'&&this.f>=18&&
+       (hx||inp.guard||inp.down||inp.up||this.btn||this.spb||this.fub||this.dodgeT||inp.cmd))
+      this.set('idle',2);
     const answer=this.riposteT&&this.replyPending&&!this.chord&&!this.dodgeT&&
       (this.free||this.state==='blockstun');
     if(this.riposteT>0)this.riposteT--;
@@ -316,6 +331,10 @@ export class Fighter {
       case 'idle': case 'walk': case 'crouch':
         this.crouching = false;
         if (this.tryAttack(opp, game)) break;
+        if(this.tauntEdge&&!this.tauntT&&!hx&&!inp.down&&!inp.up&&!inp.guard&&!this.invul){
+          this.vx=0;this.set('taunt',3);this.tauntT=this.style.presence.duration+36;
+          game.callout(this,{name:this.style.presence.taunt});break;
+        }
         if (dash) { this.set(dash > 0 ? 'dash' : 'backdash', 3); if (dash < 0) this.invul = 7; game.dust(this.x, 0); break; }
         if (inp.up||this.queuedJump) {
           this.set('prejump',2);this.takeoff=true;
@@ -327,6 +346,13 @@ export class Fighter {
         else if (inp.down) { if (this.state !== 'crouch') this.set('crouch', 5); this.vx = 0; this.crouching = true; }
         else if (rel) { if (this.state !== 'walk') this.set('walk', 6); this.vx += (hx * ch.walk * 1.12 * (rel > 0 ? 1 : 0.78)-this.vx)*.53; }
         else { if (this.state !== 'idle') this.set('idle', 7); this.vx *= .5;if(Math.abs(this.vx)<.05)this.vx=0; }
+        break;
+      case 'entrance':
+        if(this.f>=entryTicks)this.set('idle',1);
+        break;
+      case 'taunt':
+        if(this.f===13)game.vocal?.(this,'effort');
+        if(this.f>=this.style.presence.duration)this.set('idle',2);
         break;
       case 'prejump':
         if (this.spb > 0 && this.tryAttack(opp, game)) break;   // ↑ + Spécial
@@ -414,7 +440,11 @@ export class Fighter {
     game.dust(this.x, 0);
     const m = this.move;
     if (this.state === 'airhit') {
-      if (!this.bounced && this.hp > 0) { this.bounced = true; this.y = 0.01; this.vy = 2.6; this.vx *= 0.5; this.airF = 0; game.sfx('thud'); return; }
+      if (!this.bounced && this.hp > 0) {
+        this.bounced = true; this.y = 0.01;
+        this.vy=Math.min(1.87,Math.max(1.18,Math.abs(this.vy)*.25/this.ch.build.bulk));
+        this.vx*=.32;this.airF=0;game.sfx('thud');return;
+      }
       this.vx = 0; this.kvx = 0; this.bounced = false; this.tumble = 0; this.spinKO = false;
       game.sfx('thud'); game.shake(4);
       this.set(this.hp > 0 ? 'down' : 'ko', 3); this.invul = this.hp > 0 ? 44 : 999;
@@ -555,7 +585,7 @@ export class Fighter {
     return [this.x - w, 0, this.x + w, (this.crouching ? 56 : 78) * s];
   }
 
-  get throwable() { return !this.grip && !this.airborne && !this.hidden && (this.invul <= 0 || this.state==='roll') && (this.free || this.state === 'attack' || this.state === 'dash' || this.state==='roll') && this.state !== 'prejump'; }
+  get throwable() { return !this.grip && !this.airborne && !this.hidden && (this.invul <= 0 || this.state==='roll') && (this.free || this.state === 'attack' || this.state === 'dash' || this.state==='roll'||this.state==='taunt') && this.state !== 'prejump'; }
   get canBlock() { return !this.airborne && (this.free || this.state === 'blockstun'); }
 
   // ---------- Animation (continue, 60 images par seconde) ----------
@@ -564,6 +594,7 @@ export class Fighter {
     const L = (a, b, k) => lerpPose(a, b, c01(k), ch), X = (a, b, k) => lerpPose(a, b, k, ch);
     const base = this.crouching ? P.crouch : P.stance;
     switch (this.state) {
+      case 'entrance': case 'taunt':
       case 'idle': { // respiration : torse, bras et genoux ondulent avec un léger décalage
         const b = Math.sin(t * 0.085), b2 = Math.sin(t * 0.085 - 0.9), sw = Math.sin(t * 0.031);
         const bo = ch.idle && ch.idle.bounce ? Math.max(0, Math.sin(t * 0.2)) : 0;     // sautillement sur la jambe avant
@@ -685,8 +716,12 @@ export class Fighter {
     const cl = (v) => Math.max(-8, Math.min(8, v));
     const expr = st === 'attack' && m && this.f >= m.s - 2 ? 1 : st === 'hit' || st === 'airhit' || st === 'down' || st === 'ko' ? 2 : st === 'win' ? 3 : 0;
     const interp=(a,b)=>a+(b-a)*alpha;
+    const show=st==='entrance'||st==='taunt'?
+      performanceAt(this.style.presence,st==='entrance',Math.max(0,this.f-1+alpha)):
+      this.actExit?performanceAt(this.style.presence,false,this.actExit.frame,
+       1-smooth(0,st==='attack'?Math.min(5,m.s):6,this.time-this.actExit.at-1+alpha)):null;
     const options = {
-      style:this.style,sequence:this.sequence,grip:this.grip,grabbed:this.grabbed,throwExit:this.throwExit,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
+      show,style:this.style,sequence:this.sequence,grip:this.grip,grabbed:this.grabbed,throwExit:this.throwExit,guardBlend:io(interp(this.prevGuardBlend,this.guardBlend)),
       low:io(interp(this.prevLow,this.low)),tail:this.tail,tailAge:this.time-this.tailStart-1+alpha,
       hardHit:this.hardHit,impactDir:this.impactDir,flightTicks:this.flightTicks,
       fallEntry:this.fallEntry,carryAir:this.carryAir,bounced:this.bounced,
@@ -708,7 +743,7 @@ export class Fighter {
     };
     this.lastX = this.x; this.lastY = this.y;
     const shake=st==='hit'?-.42*this.impactDir*Math.sin(.82*(this.f+alpha))*Math.max(0,1-(this.f+alpha)/6):0;
-    const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake, sy=floorY-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;
+    const sx = (this.prevX??this.x)+(this.x-(this.prevX??this.x))*alpha-camX+shake+(show?.approach||0)*this.facing, sy=floorY-(show?.hop||0)-((this.prevY??this.y)+(this.y-(this.prevY??this.y))*alpha), S = this.sprite;
     // Keep a full silhouette: vertical-axis squashing looked like torn limbs on spins.
     const scaleX=this.facing;
     if (this.hidden) return;

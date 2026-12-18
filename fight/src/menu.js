@@ -76,7 +76,11 @@ export function createMenu({audio,input,launch,home,characters,getCharacter}){
   };
  }
  const dodge=document.querySelector('[data-k=dodge]'),hint=dodge.querySelector('small');
+ const provoke=document.querySelector('[data-k=taunt]');
  function updateDodge(match){
+  const player=match.f[0];
+  const ready=String(match.phase==='fight'&&player.free&&!player.tauntT&&!player.invul);
+  if(provoke.dataset.ready!==ready)provoke.dataset.ready=ready;
   const msg=match.phase==='fight'?match.f[0].dodgeStatus:'Attente';
   if(hint.textContent!==msg){hint.textContent=msg;dodge.dataset.ready=String(msg==='Prête');}
  }

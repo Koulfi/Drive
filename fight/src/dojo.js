@@ -15,7 +15,9 @@ export const studies=[
  ['Prise avant','Au contact, avant + poing fort.'],
  ['Projection arrière','Au contact, arrière + poing fort.'],
  ['Contre','Garde au dernier instant, puis poing léger.'],
- ['Dégagement','Poing fort dès la saisie ordinaire.']
+ ['Dégagement','Poing fort dès la saisie ordinaire.'],
+ ['Entrée en combat','À chaque manche, avant le signal du combat.'],
+ ['Provocation','À l’arrêt · F pour J1, N pour J2 ou bouton Provoquer.']
 ];
 function instruction(ch,mode){
  const style=styleFor(ch);
@@ -85,21 +87,24 @@ function showcase(ch,partner,stage,mode){
 // The partner uses normal attacks so defense, stun, knockdown and wake-up
 // have exactly their match timings. Solo studies leave the entire arc visible.
 function study(ch,partner,stage,mode){
- const solo=mode>=15&&mode<=17,width=solo?232:mode>=18?322:276,scale=1040/width;
+ const solo=(mode>=15&&mode<=17)||mode>=22,width=solo?232:mode>=18?322:276,scale=1040/width;
  const match=new Match({chars:[ch,partner],stage,audio:{play(){}},onEnd(){},viewWidth:width});
  const [p,q]=match.f;
- const end=[154,123,150,106,108,124,126,78,67][mode-13];
+ const end=[154,123,150,106,108,124,126,78,67,97,125][mode-13];
  function reset(){
   match.newRound();match.phase='fight';match.t=0;
   p.x=p.prevX=solo?594:580;q.x=q.prevX=p.x+(solo?95:mode>=18?32:41);
   q.hidden=solo;
+  if(mode===22)match.phase='intro';
  }
  reset();
  return {
   match,
   advance(){
    const t=match.t,keys={},other={};
-   if(mode===18||mode===19){
+   if(mode>=22){
+    if(mode===23&&t===10)keys.taunt=true;
+   }else if(mode===18||mode===19){
     if(t===10){keys[mode===18?'right':'left']=true;keys.b=true;}
    }else if(mode===20){
     if(t===10)other.b=true;
@@ -128,6 +133,8 @@ function study(ch,partner,stage,mode){
    if(match.t>=end)reset();
   },
   status(){
+   if(mode===22)return p.style.presence.entrance;
+   if(mode===23)return p.style.presence.taunt;
    if(mode===18)return p.style.grapple.front;
    if(mode===19)return p.style.grapple.back;
    if(mode===20)return p.style.grapple.counter.name;
@@ -243,8 +250,8 @@ export function createDojo({characters,homeStage,preparation,input,getIndex,prac
    const box=document.createElement('optgroup');box.label=label;special.append(box);return box;
   };
   const basics=group('Gestes de combat'),moves=group('Spéciaux et furies');
-  const grips=group('Prises et contres');
-  studies.forEach(([label],k)=>(k>=5?grips:basics).append(new Option(label,String(k+13))));
+  const grips=group('Prises et contres'),show=group('Personnalité');
+  studies.forEach(([label],k)=>(k>=9?show:k>=5?grips:basics).append(new Option(label,String(k+13))));
   techniques(ch).forEach((m,k)=>moves.append(new Option((k>5?'Furie '+(k-5)+' · ':'')+m.name,String(k+5))));
   special.disabled=true;
   style.combos.forEach(({name,keys},k)=>{

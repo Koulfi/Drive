@@ -119,7 +119,7 @@ function prepare(image,columns) {
  }
  return {frames,removed};
 }
-const continuous=new Set(['idle','walk','dash','backdash','roll','prejump','jump','crouch','hit','blockstun','airhit','down','ko','getup','win','held']);
+const continuous=new Set(['idle','walk','dash','backdash','roll','prejump','jump','crouch','hit','blockstun','airhit','down','ko','getup','win','held','entrance','taunt']);
 function poseFor(sheet,o){
  if(o.state==='atlas')return [o.poseIndex,o.poseIndex,0];
  if(!o.state||continuous.has(o.state))return [0,0,0];
@@ -169,5 +169,5 @@ export function renderIllustrated(sprite,ch,mat,p,o) {
 }
 
 export function artReport() {
- return {portraits:portraits.filter(Boolean).length*4,effects:!!cinema.pyro&&!!cinema.vortex,props:!!cinema.props,fighters:[...sheets].map(([id,s])=>({id,frames:s.frames.length,removedMattePixels:s.removed,valid:s.frames.every(f=>f.w>0&&f.h>0&&f.coverage<.8)})),stages:[...stageArt.keys()]};
+ return {portraits:portraits.filter(Boolean).length*4,effects:!!cinema.pyro&&!!cinema.vortex,props:!!cinema.props,fighters:[...sheets].map(([id,s])=>({id,rest:s.frames[0].rig?.rest,frames:s.frames.length,removedMattePixels:s.removed,valid:s.frames.every(f=>f.w>0&&f.h>0&&f.coverage<.8)})),stages:[...stageArt.keys()]};
 }

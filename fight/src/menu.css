@@ -195,3 +195,15 @@ body:not(.lobby) #dojo-open{display:none}
  #dojo-view{max-height:calc(96dvh - 87px)}
  #dojo-state{font-size:10px;left:5px;top:5px}
 }
+
+[data-k=taunt]{display:none}
+body.immersive.touch[data-scene=fight] [data-k=taunt][data-ready=false]{opacity:.45}
+body.immersive.touch[data-scene=fight] [data-k=taunt]{
+ display:flex;left:calc(var(--safe-left) + 129px);bottom:calc(var(--safe-bottom) + 171px);
+ width:72px;height:43px;min-height:43px;border-radius:12px;
+ background:#251b19d9;color:#ffe1c9;border-color:#ffc09399;
+ font:700 13px/1 Tour,sans-serif;text-transform:uppercase;
+}
+@media (orientation:portrait){
+ body.immersive.touch[data-scene=fight] [data-k=taunt]{left:calc(50% - 36px);bottom:calc(var(--safe-bottom) + 68px)}
+}

@@ -68,7 +68,7 @@ function advance(){
  tick++;
 }
 function subject(cam,alpha,fx){
- if(study&&+action.value.slice(5)>=18)match.f[1].draw(g,cam,FLOOR,alpha);
+ if(study&&+action.value.slice(5)>=18&&+action.value.slice(5)<22)match.f[1].draw(g,cam,FLOOR,alpha);
  f.draw(g,cam,FLOOR,alpha);
  if(fx)drawTechnique(g,f,cam,FLOOR,tick+alpha,alpha);
  if(fx)for(const p of match.proj)match.drawProj(g,{...p,t:p.t+alpha,x:(p.prevX??p.x)+(p.x-(p.prevX??p.x))*alpha,y:(p.prevY??p.y)+(p.y-(p.prevY??p.y))*alpha},cam);
@@ -76,7 +76,7 @@ function subject(cam,alpha,fx){
 }
 function contactSheet(){
  reset();canvas.width=1600;canvas.height=1050;
- const paired=study&&+action.value.slice(5)>=18;
+ const paired=study&&+action.value.slice(5)>=18&&+action.value.slice(5)<22;
  const airborne=paired||chains[action.value]?.air||!study&&!chains[action.value]&&(!move||move.air||move.type==='rise');
  const span=chains[action.value]?limit-5:move?.spin?move.s+move.dur[1]+move.r:limit-9;
  for(let i=0;i<20;i++){
@@ -99,7 +99,7 @@ function begin(){
 }
 function choose(){
  move=action.value==='jump'||action.value==='back'?null:[...ch.specials,ch.super,ch.super2][+action.value];
- limit=action.value.startsWith('study')?[151,122,148,106,108,120,122,75,64][Number(action.value.slice(5))-13]:chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
+ limit=action.value.startsWith('study')?[151,122,148,106,108,120,122,75,64,96,123][Number(action.value.slice(5))-13]:chains[action.value]?.length??(!move?19+2*styleFor(ch).motion.ascent:move.air?65:move.type==='rise'?76:move.s+(move.dur?.[1]||move.a||move.gone||0)+move.r+16);
  begin();
 }
 async function load(){

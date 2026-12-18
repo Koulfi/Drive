@@ -59,10 +59,12 @@ export function normalKind(m){
 export function strikeAt(move,f,from=null){
  const kind=normalKind(move),kick=kind==='hk'||kind==='lk',heavy=kind==='hk'||kind==='hp';
  const s=move.s,release=s+move.a,end=release+move.r;
- const lift=ramp(f,0,s*.61)*(1-ramp(f,release+move.r*.21,end));
+ // The thigh lifts before the shin accelerates. The heel starts
+ // travelling back while the hip is still turned toward the opponent.
+ const lift=ramp(f,0,s*(kick?.75:.61))*(1-ramp(f,release+move.r*(kick?.29:.21),end));
  // Accelerate into the active frame. The retraction starts with the
  // forearm or heel while the upper arm or thigh is still loaded.
- const reach=ramp(f,s*(kick?.36:.26),s)*(1-ramp(f,release-1.25,release+move.r*(kick?.49:.56)));
+ const reach=ramp(f,s*(kick?.43:.26),s)*(1-ramp(f,kick?s+.38:release-1.25,release+move.r*(kick?.39:.56)));
  const coil=ramp(f,0,s*.36)*(1-ramp(f,s*.36,s));
  const drive=ramp(f,s*.16,s+.5)*(1-ramp(f,release-1,end));
  const power=heavy?1:.74;
@@ -147,7 +149,28 @@ export function splitGuard(frame,body,id,strike){
   copy.getContext('2d').putImageData(tile,-x0,-y0);
   return {copy,x0,y0};
  }
- return {near:crop(near),nearHand:pt(hx,hy),...straightArm(strike,scale,rf,id),shoulder,elbow,far,hand};
+ // The standing upper sleeve protrudes behind the back. Split it at
+ // the shoulder so it can fold over the ribs during a fall. The two
+ // layers are identical to the original silhouette at zero rotation.
+ let restArm=null;
+ if(id!=='chiron'){
+  const torso=g.getImageData(0,0,w,h),sleeve=g.createImageData(w,h);
+  const ax=ex+2.7,ay=ey-12.5;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const at=(j*w+i)*4;if(!base.data[at+3])continue;
+   const x=(i+.5-w/2)*scale,y=(j+.5)*scale;
+   if(y<ay-2.4||y>ey+r+.95||x>ex+r+3.1)continue;
+   const u=segment(x,y,ax,ay,ex,ey);
+   const d=Math.hypot(x-mix(ax,ex,u),y-mix(ay,ey,u));
+   if(d<r+2.4||x<ex&&y>=ay){
+    sleeve.data.set(base.data.subarray(at,at+4),at);
+    if(y>=ay+.72&&x<Math.min(-5.65,ex+r*.74)&&d>1.8)torso.data[at+3]=0;
+   }
+  }
+  restArm={torso:crop(torso),sleeve:crop(sleeve),root:pt(ax,ay),
+   turn:-Math.min(.86,Math.max(.23,(-ex-2)/13))};
+ }
+ return {restArm,near:crop(near),nearHand:pt(hx,hy),...straightArm(strike,scale,rf,id),shoulder,elbow,far,hand};
 }
 
 // The extended direct contains a continuous shoulder-to-fist silhouette.

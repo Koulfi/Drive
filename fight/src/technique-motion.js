@@ -9,7 +9,7 @@ const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const tau=2*Math.PI;
 const neutral=()=>({chamber:0,extension:0,high:0,punch:0,load:0,drive:0,brace:0,recoil:0,
  shoulder:0,guard:0,wrist:0,sink:0,lean:0,dx:0,aim:0,down:0,turn:0,spin:0,run:0,steps:0,palm:0,cross:0,
- arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0,orbitLift:0,slide:0,swivel:0,flex:0});
+ arc:0,hook:0,inside:0,plant:0,thigh:0,shin:0,ankle:0,fold:0,advance:0,orbitLift:0,slide:0,swivel:0,flex:0,groundKick:0,through:0});
 
 // At f=0 the simulator has just accepted the command. Use that first display
 // interval as part of the wind-up, and still arrive exactly on the active tick.
@@ -76,6 +76,21 @@ export function turnAt(m,age,duration){
  return a-.12*Math.sin(2*a);
 }
 
+// Capture the velocity as well as the position at a cancel. The bounded
+// tangent preserves the hip and shoulder follow-through without letting
+// a late cancel accelerate the next strike beyond its target.
+const tangentLimits={dx:1.55,sink:1.3,lean:.092,shoulder:.21,wrist:.23,guard:.17,
+ slide:1.2,arc:1.65,aim:.22,thigh:.13,shin:.14,ankle:.15,fold:.11};
+export function motionLink(p,previous){
+ if(!p||!previous)return p;
+ const velocity={};
+ for(const k in tangentLimits){
+  const limit=tangentLimits[k],v=2*(p[k]-previous[k]);
+  velocity[k]=Math.max(-limit,Math.min(limit,v));
+ }
+ return {...p,velocity};
+}
+
 // A cancel is a transfer of the joint targets, never a crossfade of images.
 // Release the old limb over the wind-up, with time to fold before a repeat.
 function connect(p,from,f,s,repeatKick=false){
@@ -117,6 +132,11 @@ function connect(p,from,f,s,repeatKick=false){
   p.sink+=.77*returnArm+1.12*foldLeg;
   p.lean+=.036*foldLeg-.028*returnArm;
   p.dx+=transfer*(.86*from.drive-.72*from.swivel);
+  if(from.velocity){
+   // Cubic Hermite tangent, zero velocity and displacement at contact.
+   const carry=f*(1-f/duration)**2;
+   for(const k in from.velocity)p[k]+=carry*from.velocity[k];
+  }
  }
  return p;
 }
@@ -162,28 +182,42 @@ function personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder){
   // Load over the standing foot, unfold from the knee and return heel
   // first. The axe kick passes above its target before descending.
   const axe=style.feet==='axe'&&hard;
-  const coil=pulse(f,0,.49*s,.49*s,s+.5);
+  const coil=pulse(f,0,.5*s,.5*s,s+.5);
+  const pivotIn=pulse(f,0,.67*s,end+.2*m.r,end+.82*m.r);
+  const recover=pulse(f,end+.18*m.r,end+.38*m.r,end+.42*m.r,end+.89*m.r);
+  p.groundKick=opening;
+  p.through=pulse(f,s*.7,s+1.6,s+2.4,end+m.r*.33);
   const chop=axe?pulse(f,.2*s,.79*s,.79*s,s+1.6):0;
   // Straight high kicks aim at the upper guard. Keep the low version
   // level with the ribs and the descending axe kick above the guard.
-  const height=hard?Math.min(0,-.47-thigh):.35,drive=p.extension;
+  const height=hard?Math.min(0,-.48-thigh):.35,drive=p.extension;
   const returnBeat=pulse(f,end-1,end+m.r*.32,end+m.r*.43,end+m.r*.86);
   const rotate=pulse(f,.05*s,.8*s,end-.5,end+m.r*.79);
   // Thigh drives first. A heel kick retracts heel first while a round
   // kick follows through, the toes travelling on a slightly wider arc.
   const whip=style.feet==='round'||style.feet==='blade';
-  p.flex=(-fold*.49*coil+.26*returnBeat)*p.chamber;
+  p.flex=(-fold*.28*coil+.085*returnBeat)*p.chamber;
   p.swivel=pivot*rotate;
-  p.thigh=(thigh+height+.08+.31*p.high)*drive-.37*chop;
-  p.shin=(shin+height-.16+.57*p.high)*drive-.47*chop;
-  p.ankle=(ankle+1.05)*drive-.14*coil-.08*chop;
-  p.fold=(whip?.43:.19)*(coil+.83*returnBeat);
+  p.thigh=(thigh+height+.08+.31*p.high)*drive-.36*chop+.14*recover;
+  if(whip)p.thigh+=.13*p.through-.1*coil;
+  p.shin=(shin+height-.16+.57*p.high)*drive-.44*chop;
+  if(whip)p.shin+=.16*p.through;
+  p.ankle=(ankle+1.05)*drive+.14*coil-.08*chop+.19*returnBeat;
+  p.fold=(whip?.64:.44)*(coil+.73*returnBeat);
   p.plant=pivot*opening;
-  p.dx+=-2.46*coil+(whip?2.36:1.75)*through-1.37*returnBeat;
-  p.sink+=2.1*coil-1.35*drive+1.38*returnBeat;
+  p.dx+=-3.35*coil+(whip?2.14:1.28)*through-2.38*returnBeat-1.14*pivotIn;
+  p.sink+=1.55*coil-.64*drive+1.17*returnBeat+1.6*recover;
+  // Counterbalance the swivel with the outside arm, then cover the face
+  // again before the heel lands. A roundhouse opens farther than a snap.
+  p.shoulder+=(whip?1.13:.71)*through-.38*coil+.16*recover;
+  p.wrist+=(whip?.71:.25)*through-.37*returnBeat;
+  p.guard-=.48*through+.22*returnBeat;
   p.shoulder-=.56*p.swivel;p.wrist+=.32*p.plant;
   p.guard+=.55*p.plant-.38*returnBeat;
-  p.lean+=.074*coil-.107*p.swivel+.084*returnBeat;
+  p.lean+=.055*coil-.11*p.swivel+.049*returnBeat-(hard?.19:.115)*through;
+  p.dx-=1.55*through;
+  p.guard-=.29*drive;
+  p.shoulder+=(whip?.43:.18)*p.through;
  }
 }
 function normal(m,f,kind,link,style,sequence){
@@ -209,8 +243,10 @@ function normal(m,f,kind,link,style,sequence){
  if(style&&!m.crouch)personalStrike(p,m,f,style,sequence,knee,hard,hip,shoulder);
  if(m.crouch){
   if(knee){
+   p.groundKick=hip;p.through=shoulder;
    p.down=.61*hip;p.sink=(hard?4:2)*hip;p.high=0;
-   p.swivel=hip*(hard?.79:.46);p.thigh=.28*p.extension;p.shin=-.24*p.extension;
+   p.swivel=hip*(hard?.79:.46);p.thigh=.54*p.extension;p.shin=-.15*p.extension;
+   p.fold=.25*p.load;p.guard-=.31*hip;p.shoulder+=.42*hip;
    p.flex=-.28*p.load+.19*p.recoil;p.ankle=.22*p.extension;
    p.lean+=.095*hip;p.dx+=2.1*hip;
   }else if(hard){
@@ -419,14 +455,23 @@ export function techniqueAt(o){
   const peak=ramp(f,.43*s,s+2)*(1-ramp(age,5,21));
   p.load=loading;p.sink=6.5*loading-1.4*peak;p.lean=.16*loading-.17*peak;
   p.dx=-1.42*loading+1.4*peak;p.guard=.32*loading-.34*peak;
-  if(m.limb==='ff'){p.chamber=peak;p.extension=peak;p.high=peak;p.down=-.55;}
+  if(m.limb==='ff'){
+   p.chamber=ramp(f,.09*s,.79*s)*(1-ramp(age,9,23));
+   p.extension=peak;p.high=peak;p.down=-.55;
+   p.fold=.44*loading+.27*pulse(age,7,14,16,22);
+   p.flex=.12*loading;p.ankle+=.21*loading;
+  }
   else{p.punch=peak;p.aim=-1.24;p.shoulder=.45*loading;}
  }else if(m.type==='dive'||m.air){
   const dive=m.type==='dive',kick=m.limb==='ff'||m.limb==='fb';
   const drive=ramp(f,0,s)*(dive?1:1-ramp(age,6,16));
   if(kick){
    p.chamber=ramp(f,0,s*.6)*(dive?1:1-ramp(age,8,18));
-   p.extension=drive;p.down=dive?.78:.38;p.brace=.78*drive;p.guard=.28*drive;
+   // The knee takes the lead in flight. A dive stays extended until landing.
+   p.extension=ramp(f,s*.37,s)*(dive?1:1-ramp(age,4,14));
+   p.fold=.38*loading+(dive?0:.24*pulse(age,4,10,10,17));
+   p.flex=.11*loading;p.ankle+=.19*loading;p.shoulder+=.4*drive;
+   p.down=dive?.78:.38;p.brace=.78*drive;p.guard=.28*drive;
   }else{p.punch=drive;p.aim=.66;p.drive=.56*drive;}
   p.lean=(dive?.19:.09)*drive;
  }else if(m.type==='buff'||m.type==='tele'){

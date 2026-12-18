@@ -1,0 +1,70 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furie ’98 · Appuis et attitudes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#edf1fa;font:15px system-ui}
+main{max-width:1300px;margin:auto;padding:16px}a{color:#ffb089}nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+select{font:inherit;background:#253148;color:white;padding:8px;border:1px solid #536984;border-radius:6px}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+figure{background:#242f43;margin:0;border-radius:6px;overflow:hidden}canvas{width:100%;display:block}
+figcaption{padding:9px;font-size:12px;background:#1a2131}b{color:#ffb089;margin-right:8px}
+</style></head>
+<body><main><nav><a href="../">‹ Jouer</a><a href="techniques.html">Décomposer un mouvement</a>
+<select aria-label="Pose"><option>Au sol</option><option>K.-O.</option><option>Entrée en combat</option><option>Provocation</option><option>Armé</option><option>Frappe</option><option>Retour</option></select></nav>
+<p role="status">Chargement des combattants…</p><div id="grid"></div></main>
+<script type="module">
+import {CHARS} from '../src/chars.js';
+import {artReport,drawFighter,loadArt} from '../src/art.js';
+import {presenceFor,performanceAt} from '../src/presence.js';
+import {NORMALS} from '../src/data.js';
+const grid=document.querySelector('#grid'),status=document.querySelector('[role=status]'),choice=document.querySelector('select');
+const samples=[['down',16],['ko',32],['entrance',21],['taunt',35],['attack',4.6],['attack',8],['attack',17]];
+function render(g,ch,index){
+ const [state,frame]=samples[index],p=presenceFor(ch.id);
+ const show=index===2||index===3?performanceAt(p,index===2,frame):null;
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,480,300);g.setTransform(2,0,0,2,236,266-(show?.hop||0)*2);
+ const ok=drawFighter(g,ch,ch.mat,{state,frame,alpha:0,time:frame,show,move:index>3?NORMALS.d:null});
+ if(!ok)throw Error('Pose manquante '+ch.name);
+}
+function headGap(g){
+ const data=g.getImageData(0,0,480,266).data;
+ let first=480,last=0;
+ for(let j=3;j<data.length;j+=4){
+  if(data[j]<144)continue;
+  const x=(j>>2)%480;first=Math.min(first,x);last=Math.max(last,x);
+ }
+ const limit=first+(last-first)*.18;
+ for(let y=265;y>=0;y--)for(let x=first;x<limit;x++)
+  if(data[(y*480+x)*4+3]>128)return (265-y)/2;
+ return 133;
+}
+const rows=[];
+function display(){
+ const n=choice.selectedIndex;
+ for(const {ch,g,label,rest} of rows){
+  render(g,ch,n);const gap=n<=1?headGap(g):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#849ab8';g.fillRect(0,266,480,1);
+  const p=presenceFor(ch.id);
+  label.textContent=n===2?p.entrance:n===3?p.taunt:n<=1&&ch.id!=='chiron'?
+   'Appui '+Math.round(-rest.tilt*180/Math.PI)+'° · écart '+gap:choice.value;
+ }
+}
+choice.onchange=display;
+try{
+ await loadArt();const {fighters}=artReport();
+ for(const ch of CHARS){
+  const fig=document.createElement('figure'),canvas=document.createElement('canvas'),caption=document.createElement('figcaption');
+  const label=document.createElement('span'),name=document.createElement('b');
+  name.textContent=ch.name;caption.append(name,label);fig.append(canvas,caption);grid.append(fig);
+  canvas.width=480;canvas.height=300;
+  const g=canvas.getContext('2d',{willReadFrequently:true}),rest=fighters.find(f=>f.id===ch.id).rest;
+  for(let n=0;n<samples.length;n++){
+   render(g,ch,n);
+   const img=g.getImageData(0,0,480,300).data;let count=0,last=0;
+   for(let j=3;j<img.length;j+=4)if(img[j]>96){count++;last=j;}
+   if(count<1400)throw Error('Silhouette incomplète '+ch.name+' '+n);
+   if(n<2&&Math.floor(last/1920)<256)throw Error('Appui absent '+ch.name);
+  }
+  rows.push({ch,g,label,rest});
+ }
+ display();status.textContent=rows.length+' combattants · '+(rows.length*samples.length)+' poses vérifiées';
+}catch(e){status.textContent='Erreur · '+e.message;console.error(e);}
+</script></body></html>

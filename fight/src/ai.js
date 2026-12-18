@@ -7,6 +7,11 @@ export class CPU {
     const lv = this.level, react = [0.3, 0.55, 0.85][lv], aggr = [0.4, 0.6, 0.8][lv];
     const d = Math.abs(opp.x - me.x), toward = opp.x > me.x ? 'right' : 'left', away = opp.x > me.x ? 'left' : 'right';
     const R = Math.random;
+    if(me.state==='taunt')return o;
+    if(game.phase==='fight'&&opp.state==='down'&&opp.f===2&&me.free&&!me.tauntT&&
+       !me.invul&&d>75&&!game.proj.length&&R()<[.14,.24,.31][lv]){
+      o.taunt=true;this.plan=null;this.route=null;return o;
+    }
     if(me.state==='held'){
       if(me.f===2&&!game.frozen&&R()<[.04,.12,.23][lv])o.b=true;
       this.plan=null;this.route=null;return o;

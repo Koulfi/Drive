@@ -75,11 +75,11 @@ export function recoilAt(r,o){
 // The hand across the chest settles after the shoulder. The knee on
 // the far side opens later than the near one, as the hip rolls out.
 const resting={
- kneel:[.56,.94,1.67,.43,1.4],
- rock:[.81,.98,1.39,-1.47,1.82],
- spring:[.43,.88,1.6,1.29,.71],
- brace:[.71,.96,1.79,.94,.33],
- lotus:[.37,.9,1.53,-1.51,1.3],
+ kneel:[.64,.995,1.98,1.23,.99],
+ rock:[.84,.99,1.74,1.52,1.31],
+ spring:[.51,.984,1.78,1.14,1.08],
+ brace:[.74,.996,1.89,1.42,1.22],
+ lotus:[.45,.968,1.42,-1.64,.91],
  rear:[.89,.63,1.63,1.53,.62]
 };
 export function fallAt(r,o){
@@ -92,8 +92,8 @@ export function fallAt(r,o){
  const time=arc+r.delay*arc*(arc-1);
  const rotate=ramp(time,0,.92),settle=ramp(time,.24,1);
  const ground=o.state==='down'||o.state==='ko';
- const rest=air?ramp(time,.72,1)*.52:ground?.52+.48*ramp(f,0,9):1;
- const curl=Math.sin(rad*arc),bounce=air&&o.bounced&&elapsed===1?clamp((o.height||0)/7):0;
+ const rest=air?ramp(time,.68,1)*.67:ground?.67+.33*ramp(f,0,7):1;
+ const curl=Math.sin(rad*arc),bounce=air&&o.bounced&&elapsed===1?clamp((o.height||0)/4.3):0;
  const thump=ground?pulse(f,0,1.8,1.8,7.8):0;
  const rock=method==='rock'||method==='spring',swift=method==='spring';
  const liftAt=swift?.2:method==='brace'?.42:.31;
@@ -107,30 +107,34 @@ export function fallAt(r,o){
  const heave=method==='brace'?4.4:method==='kneel'?3.4:1.75;
  const ko=o.state==='ko';
  const bedTime=up?21:ground?f:0;
- const relax=ramp(bedTime,0,ko?22:14)*(1-plant);
- const armDrop=ramp(bedTime,2,ko?26:15)*(1-plant);
- const heelDrop=ramp(bedTime,3,ko?19:13)*(1-plant);
+ const relax=ramp(bedTime,0,ko?16:12)*(1-plant);
+ // Shoulder, heel and wrist arrive in sequence. Unwind in reverse when
+ // rolling up, with the forearm reaching for a brace before the hip rises.
+ const lying=(air?.7*ramp(time,.64,1):.7+.3*ramp(bedTime,0,5))*(1-ramp(t,0,.4));
+ const armDrop=ramp(bedTime,1,ko?17:11)*(1-ramp(t,.025,.36));
+ const heelDrop=ramp(bedTime,1,ko?16:12)*(1-ramp(t,.06,.47));
  const breath=(1-Math.cos(bedTime*(ko?.084:.17)))*relax;
  const [knee,heel,upper,fore,near]=resting[method]||resting.brace;
- const open=ko?.13*relax:0;
+ const open=ko?.17*relax:0;
  const recoil=pulse(bedTime,0,3.8,3.8,12);
- const breathing=.41*breath;
+ const breathing=.24*breath;
  const weight=method==='rear'?.055:(-1.54-r.bank)*.59;
  const roll=(weight+r.swing*.034-(ko?.053:0))*relax+.014*breath;
  return {
   weight:rotate*(1-ramp(t,.68,1)),pelvis:settle*(1-push),rest:rest*(1-plant),
   lean:roll+(r.bank-(method==='rear'?0:.07*rest))*rotate*(1-sit)+(rock?.45:method==='lotus'?.29:.56)*gather+
-   .21*lift-.15*press+.11*thump+.18*curl*r.swing-.19*bounce,
-  sink:heave*lift-arch+1.75*thump+breathing-3*curl,
+   .21*lift-.15*press+.053*thump+.18*curl*r.swing-.075*bounce,
+  sink:heave*lift-arch+.71*thump+breathing-3*curl,
   dx:lead*(1.55*relax+1.3*recoil)+lead*(gather*(rock?5:3)+2*lift)-curl*(4+r.swing*3)-bounce*1.4,
   shoulder:rotate*(1-plant)*(1.18+r.parry*.5)+curl*(.43+r.swing)-gather*.42,
   wrist:rotate*(1-plant)*(.7+r.swing*.56)+curl*.55+gather*.37,
   near:mix(rotate*(1-plant)*(.73+.52*r.swing+rest*.77)+curl*r.swing-gather*.31,
    near+r.swing*.55+.064*breath+.23*recoil,armDrop),
-  upper:mix(1.58+.18*r.fold,upper+.18*r.trail,relax),
-  fore:mix(1.51-.22*r.trail,fore+.21*r.swing+.07*breath,armDrop)-.29*recoil,
-  heel:mix(.99-.15*r.trail,Math.min(.993,heel-.14*r.trail+open),heelDrop),
-  knee:mix(.71-.38*r.fold,Math.min(.96,knee-.15*r.fold+open),relax),
+  lying,armDrop,handRest:near+.12*r.swing+.035*breath+.16,
+  upper:mix(1.52+.16*r.fold,upper+.08*r.trail,relax),
+  fore:mix(method==='lotus'?-1.27:1.26-.16*r.trail,fore+.09*r.swing+.04*breath,armDrop)-.14*recoil,
+  heel:mix(.956-.12*r.trail,Math.min(.997,heel-.024*r.trail+.045*open),heelDrop),
+  knee:mix(.71-.31*r.fold,Math.min(.895,knee-.13*r.fold+open),relax),
   release:heelDrop,heelKick:recoil,roll,
   tuck:gather,fling,press:lift*drive,plant,thump,bounce,curl,
   foot:rotate*(1-ramp(t,.28,.93)),fold:r.fold,trail:r.trail,lead,

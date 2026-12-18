@@ -1,3 +1,4 @@
+import {presenceFor} from './presence.js';
 import {grappleFor} from './grappling.js';
 import {responseFor} from './responses.js';
 import {mobilityFor} from './mobility.js';
@@ -11,7 +12,7 @@ function style(id,title,gait,guard,hands,feet,route,punch,kick){
  const [width,bend,pitch,near,arm,wrist]=guard,rad=Math.PI/180;
  const combos=[punch,kick].map((name,i)=>({name,keys:route.slice(0,2)+route[2+i]}));
  styles[id]={title,step,stride,lift,bob,swing,width,bend,pitch:pitch*rad,near:near*rad,
-  arm:arm*rad,wrist:wrist*rad,hands,feet,combos,motion:mobilityFor(id),response:responseFor(id),grapple:grappleFor(id)};
+  arm:arm*rad,wrist:wrist*rad,hands,feet,combos,motion:mobilityFor(id),response:responseFor(id),grapple:grappleFor(id),presence:presenceFor(id)};
 }
 // Four routes per opening button pair across the roster. A character can
 // choose a hand or foot finish. Neither branch plays itself.
